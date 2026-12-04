@@ -271,6 +271,16 @@
    "note": "Port of CompletedFX CemeteryVerb (MIT): the cemetery IR as an algorithmic reverb, 128 early taps + three 8-line FDNs (Bloom/Body/Long), grain cloud, Ouija board; single-instance only"
   },
   {
+   "id": "guitar_fm",
+   "origin": "CompletedFX GuitarFM by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
+   "class": "GuitarFmModule",
+   "header": "VeePedalDude/guitar_fm_module.h",
+   "sources": [
+    "Effect-Modules/VeePedalDude/guitar_fm_module.cpp"
+   ],
+   "note": "Port of CompletedFX GuitarFM (MIT): polyphonic YM2612-style FM guitar synth, 6-voice 4-operator FFT-tracked voices, 6 patches, guitar lane, slap delay; single-instance only"
+  },
+  {
    "id": "dist_bench",
    "class": "DistBenchModule",
    "header": "dist_bench_module.h",
