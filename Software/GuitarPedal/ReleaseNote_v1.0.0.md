@@ -38,6 +38,10 @@ been available, for instance midi is untested (though not touched) in this relea
 - **Tape Wear:** worn tape (wow and flutter, wear, hiss, dropouts) with a tape stop on the second 
   footswitch; adapted from [terrarium-tape](https://github.com/Aalenberg/terrarium-tape) by Aalenberg.
 - **Dirty Verb:** a dark ambient reverb with multiple distortions in the process loop and tail.
+- **Cemetery Dly:** a port of [CemeteryDelay](https://github.com/VeePedalDude/CompletedFX) by
+  VeePedalDude (MIT): a bold main delay whose Busy knob fills each repeat cycle with a cemetery
+  impulse response's echoes, plus a grain delay (Smear, pitch modes, four routings between the two),
+  an Ouija board that reacts to the playing, and Freeze/Infinite on the second footswitch.
 
 ## Effect-chains
 - Configuration of pedal-chains can now be done in `pedal_setup` which should make using it easier 

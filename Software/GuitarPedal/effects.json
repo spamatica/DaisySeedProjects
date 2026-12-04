@@ -181,6 +181,16 @@
    "note": "single-instance only"
   },
   {
+   "id": "cemetery_delay",
+   "origin": "CompletedFX CemeteryDelay by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
+   "class": "CemeteryDelayModule",
+   "header": "VeePedalDude/cemetery_delay_module.h",
+   "sources": [
+    "Effect-Modules/VeePedalDude/cemetery_delay_module.cpp"
+   ],
+   "note": "Port of CompletedFX CemeteryDelay (MIT): main delay with the cemetery IR's busy taps + grain delay, Freeze/Infinite on the alternate footswitch; single-instance only"
+  },
+  {
    "id": "dist_bench",
    "class": "DistBenchModule",
    "header": "dist_bench_module.h",

@@ -239,6 +239,9 @@ step "Delay: switching it on starts from silence (on its own and in a chain), Tr
 if build "$B/t_delay_clear" $T/test_delay_clear.cpp Effect-Modules/delay_module.cpp Effect-Modules/effect_chain.cpp $DSP/Dynamics/crossfade.cpp \
     $LGPL/Filters/tone.cpp $DSP/Synthesis/oscillator.cpp Util/tape_modulator.cpp $BASEMOD; then check "$B/t_delay_clear"; else FAILS=$((FAILS + 1)); fi
 
+step "Cemetery Delay: block vs per-sample, repeats, busy taps, freeze, clear on re-enable, bounds"
+if build "$B/t_cemetery_delay" $T/test_cemetery_delay.cpp Effect-Modules/VeePedalDude/cemetery_delay_module.cpp $BASEMOD; then check "$B/t_cemetery_delay"; else FAILS=$((FAILS + 1)); fi
+
 step "Chain Switches (Util/chain_switches.h): which slots the footswitches get, the Switches parameter, the slot interface of EffectChain"
 if build "$B/t_chain_switches" $T/test_chain_switches.cpp Effect-Modules/effect_chain.cpp Effect-Modules/screamer_module.cpp Effect-Modules/wavefolder_module.cpp \
     Effect-Modules/tape_sat_module.cpp $DSP/Dynamics/crossfade.cpp $BASEMOD; then check "$B/t_chain_switches"; else FAILS=$((FAILS + 1)); fi

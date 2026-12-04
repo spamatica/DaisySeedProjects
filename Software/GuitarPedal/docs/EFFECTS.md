@@ -15,7 +15,8 @@ through the parameter menu. Ranges and defaults are the values the display shows
   Sat, Dist Bench
 - [Modulation](#modulation): Tremolo, Harm Trem, AutoPan, Auto Filter, Vowel, Chopper, Chorus,
   Phaser, Multi Phaser, Flanger, Tape Wear
-- [Delay](#delay): Delay, Multi Delay, Tape Delay, Dual Echo, GranDelay, SpctDelay, PluckEcho
+- [Delay](#delay): Delay, Cemetery Dly, Multi Delay, Tape Delay, Dual Echo, GranDelay, SpctDelay,
+  PluckEcho
 - [Reverb](#reverb): Reverb, Spring Reverb, CloudSeed, Dirty Verb, Dattorro, Verb Delay
 - [Pitch](#pitch): Pitch, PolyOctave, SciFi
 - [Dynamics](#dynamics): Comp, DuckComp, Noise Gate
@@ -743,6 +744,37 @@ silence, with no leftover repeats from last time (except when Trails is ringing 
 - **Footswitch 2**: tap tempo (tap three times) sets the delay time. The left LED blinks once every
   two delay times. Holding for about one second toggles Shift: knobs 1 to 6 then control Mod Amt,
   Mod Rate, Mod Wave, Mod Param, Sync Mod F and D Spread, and the display shows SHIFT.
+
+### Cemetery Dly
+
+A port of [CemeteryDelay](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude (MIT). Two
+delays that can feed each other. The main delay gives bold, clean repeats (whole-sample reads, so
+nothing blurs a repeat; changing Time crossfades instead of bending pitch), and the Busy knob fills
+each repeat cycle with the 24 strongest echoes of a cemetery impulse response, scaled to the delay
+time, strongest first. The grain delay is a delay made of grains: Smear fully CCW is a clean second
+delay at 3/4 of the Time, fully CW a scattered grain cloud, with six pitch modes. Routing sets how
+the two feed each other. With Ouija on, the playing moves a planchette over a board: each letter it
+passes lifts two of the Busy echoes for a few seconds, and YES/NO lean the grains forward or
+backward. Mono: both outputs carry the same signal. Switching it on starts from silence.
+
+- **Mix** (0 to 100%, default 50%; Knob 1): dry to wet. Noon is both at full level.
+- **Time** (80 to 2000 ms, default about 400 ms; Knob 2): main delay time, logarithmic. The grain
+  delay follows at 3/4 of it. Changing it crossfades in about 40 ms: no pitch bend, no click.
+- **Repeats** (0 to 95%, default 38%; Knob 3): feedback of the main delay. Never runs away.
+- **Busy** (0 to 100%, default 0%; Knob 4): how many of the cemetery's echoes join each repeat,
+  strongest first. 0% is one clean echo per repeat.
+- **Grain** (0 to 100%, default 50%; Knob 5): level of the grain delay (with Grain On).
+- **Smear** (0 to 100%, default 50%; Knob 6): grain delay from a tight delay to the scattered cloud.
+- **Grain On** (off or on, default off; menu only): enables the grain delay and its routing.
+- **Pitch** (Smear, Oct Up, Fifth, Oct Dn, Octaves, Reverse, default Smear; menu only): pitch mode of
+  the grains. Smear is unison with a slight random detune that grows with Smear.
+- **Routing** (Parallel, Main>Grain, Grain>Main, Cross, default Parallel; menu only): how the two
+  delays feed each other. Changes glide instead of jumping.
+- **Ouija** (off or on, default off; menu only): the playing steers the Busy echoes and the grains.
+- **Freeze** (off or on, default off; menu only): what's in the delays loops forever, new playing
+  stays out.
+- **Infinite** (off or on, default off; menu only): repeats never fade and you keep layering on top.
+- **Footswitch 2**: tap toggles Freeze; hold about one second toggles Infinite.
 
 ### Multi Delay
 

@@ -25,7 +25,7 @@
   "cloudseed_pool": {
    "dtcm": 0,
    "ram_d2": 0,
-   "sram": 7967,
+   "sram": 7571,
    "sdram": 2531132
   },
   "dattorro_engine": {
@@ -203,7 +203,7 @@
   "reverb": {
    "dtcm": 0,
    "ram_d2": 0,
-   "sram": 1568,
+   "sram": 1580,
    "sdram": 396100,
    "static_source": "object files (arm-none-eabi-size -A)",
    "heap": 144,
@@ -323,7 +323,7 @@
   "delay": {
    "dtcm": 76,
    "ram_d2": 0,
-   "sram": 6815,
+   "sram": 6823,
    "sdram": 6163364,
    "static_source": "object files (arm-none-eabi-size -A)",
    "heap": 576,
@@ -335,7 +335,7 @@
   "tape_delay": {
    "dtcm": 40,
    "ram_d2": 0,
-   "sram": 7332,
+   "sram": 7396,
    "sdram": 3468124,
    "static_source": "object files (arm-none-eabi-size -A)",
    "heap": 592,
@@ -347,7 +347,7 @@
   "dual_echo": {
    "dtcm": 20,
    "ram_d2": 0,
-   "sram": 6998,
+   "sram": 7006,
    "sdram": 592408,
    "static_source": "object files (arm-none-eabi-size -A)",
    "heap": 456,
@@ -515,7 +515,7 @@
   "reverb_delay": {
    "dtcm": 52,
    "ram_d2": 0,
-   "sram": 9300,
+   "sram": 9340,
    "sdram": 6559464,
    "static_source": "object files (arm-none-eabi-size -A)",
    "heap": 512,
@@ -767,9 +767,9 @@
   "dirty_verb": {
    "dtcm": 20,
    "ram_d2": 0,
-   "sram": 13639,
+   "sram": 13423,
    "sdram": 819200,
-   "static_source": "object files (arm-none-eabi-size -A), measured 2026-11-01 (GCC 15.3.1): the two reverbs, 819,200 bytes of SDRAM in all",
+   "static_source": "object files (arm-none-eabi-size -A)",
    "heap": 1100,
    "heap_source": "estimate: the module object with the state of two reverbs (about 500 bytes each) and no allocations",
    "cpu_avg": 56.0,
@@ -848,7 +848,7 @@
   "spring_reverb": {
    "dtcm": 40,
    "ram_d2": 0,
-   "sram": 9457,
+   "sram": 8837,
    "sdram": 0,
    "static_source": "object files (arm-none-eabi-size -A)",
    "heap": 36688,
@@ -880,6 +880,13 @@
    "cpu_avg": 6.0,
    "cpu_peak": 6.1,
    "cpu_source": "measured on the pedal with tools/pedal_profile.py, 2026-10-28, GCC 15.3.1, -Ofast, default settings, no audio input (effects that do less on silence cost more with a signal); libDaisy CpuLoadMeter for the whole audio callback over 4 s, so it includes the callback without an effect (cpu_callback_base)"
+  },
+  "cemetery_delay": {
+   "dtcm": 40,
+   "ram_d2": 0,
+   "sram": 14379,
+   "sdram": 1048576,
+   "static_source": "object files (arm-none-eabi-size -A)"
   }
  },
  "observed": [
