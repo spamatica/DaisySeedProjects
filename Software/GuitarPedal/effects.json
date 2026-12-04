@@ -261,6 +261,16 @@
    "note": "Port of CompletedFX DyingLight (MIT): swarm-synced spectral flanger, 16 FFT zones swept by Kuramoto/Flash firefly combs, pitch lock, clean bass lane, flock drive; single-instance only"
   },
   {
+   "id": "cemetery_verb",
+   "origin": "CompletedFX CemeteryVerb by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
+   "class": "CemeteryVerbModule",
+   "header": "VeePedalDude/cemetery_verb_module.h",
+   "sources": [
+    "Effect-Modules/VeePedalDude/cemetery_verb_module.cpp"
+   ],
+   "note": "Port of CompletedFX CemeteryVerb (MIT): the cemetery IR as an algorithmic reverb, 128 early taps + three 8-line FDNs (Bloom/Body/Long), grain cloud, Ouija board; single-instance only"
+  },
+  {
    "id": "dist_bench",
    "class": "DistBenchModule",
    "header": "dist_bench_module.h",
