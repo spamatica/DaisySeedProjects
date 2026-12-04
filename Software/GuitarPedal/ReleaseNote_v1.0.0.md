@@ -42,6 +42,18 @@ been available, for instance midi is untested (though not touched) in this relea
   VeePedalDude (MIT): a bold main delay whose Busy knob fills each repeat cycle with a cemetery
   impulse response's echoes, plus a grain delay (Smear, pitch modes, four routings between the two),
   an Ouija board that reacts to the playing, and Freeze/Infinite on the second footswitch.
+- **Eleven more ports of [CompletedFX](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude
+  (MIT)**, all in `Effect-Modules/VeePedalDude/`: **Knot Phaser** and **Mobius Phaser** (phasers
+  steered by a torus knot / a Mobius strip), **Jetstream** (a classic flanger), **Void Choir**
+  (12 gear-locked chorus voices with grain arpeggiator), **Phosphor** (waveform-picture flanger),
+  **Sepulcher** (three-body gravity orbit steering combs, phaser, sub and shimmer halo), **Dying
+  Light** (swarm-synchronised spectral flanger, 16 FFT zones with firefly combs), **Saturn Mod** and
+  **Saturn Verb** (a Sega Saturn SCSP DSP emulator running compiled modulation / reverb
+  microprograms), **CemeteryVrb** (the cemetery IR as an algorithmic reverb: 128 early taps plus
+  three FDNs, grain cloud, Ouija board), and **Guitar FM** (a polyphonic YM2612-style FM guitar
+  synth with FFT pitch tracking and six patches). To fit all of them in the 480 KB code SRAM region,
+  the default effect selection drops Dirty Verb, Spring Reverb, Tape Delay and Dual Echo (they stay
+  in `effects.json`, one `./pedal_setup enable` away).
 
 ## Effect-chains
 - Configuration of pedal-chains can now be done in `pedal_setup` which should make using it easier 

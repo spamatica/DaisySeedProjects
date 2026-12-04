@@ -14,15 +14,17 @@ through the parameter menu. Ranges and defaults are the values the display shows
   Distortion, Chainsaw, Muff Fuzz, Octa Fuzz, Bass Dist, Preamp, Wavefolder, Crusher, Exciter, Tape
   Sat, Dist Bench
 - [Modulation](#modulation): Tremolo, Harm Trem, AutoPan, Auto Filter, Vowel, Chopper, Chorus,
-  Phaser, Multi Phaser, Flanger, Tape Wear
+  Phaser, Multi Phaser, Flanger, Tape Wear, Knot Phaser, Jetstream, Mobius Phaser, Void Choir,
+  Phosphor, Sepulcher, Dying Light, Saturn Mod
 - [Delay](#delay): Delay, Cemetery Dly, Multi Delay, Tape Delay, Dual Echo, GranDelay, SpctDelay,
   PluckEcho
-- [Reverb](#reverb): Reverb, Spring Reverb, CloudSeed, Dirty Verb, Dattorro, Verb Delay
+- [Reverb](#reverb): Reverb, Spring Reverb, CloudSeed, Dirty Verb, Dattorro, Verb Delay,
+  CemeteryVrb, Saturn Verb
 - [Pitch](#pitch): Pitch, PolyOctave, SciFi
 - [Dynamics](#dynamics): Comp, DuckComp, Noise Gate
 - [Equalizers](#equalizers): GraphicEQ, ParaEQ
 - [Amp and Cabinet](#amp-and-cabinet): NAM, IR
-- [Synths and Rhythm](#synths-and-rhythm): MidiKeys, StringKeys, ModalKeys, FmKeys, Drum
+- [Synths and Rhythm](#synths-and-rhythm): MidiKeys, StringKeys, ModalKeys, FmKeys, Guitar FM, Drum
 - [Utilities](#utilities): Looper, Metronome, Tuner, Scope, TestTone
 - [Funbox](#funbox): Venus, Earth, Jupiter, Saturn, Neptune, Uranus, Balnea, Pluto, Cassini, Mars,
   Mercury
@@ -704,6 +706,99 @@ saturation has unity gain for small signals, and the dropouts last 20 to 70 ms (
 - **Extra Sat** (off, on; menu only): extra saturation.
 - The second footswitch is the tape stop (hold); the left LED is bright while it is held.
 
+### Knot Phaser
+
+A port of [KnotPhaser](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude (MIT): a phaser
+steered by a bead winding a torus knot (a trefoil by default), a rebuild of Mobius Phaser with a
+torus-knot modulation engine. The bead's position drives the notch sweep. Mono.
+
+- **Rate**, **Depth**, **Spread**, **Drive**, **Resonance**, **Level** (Knobs 1 to 6): speed, depth,
+  spread between the stages, input drive, allpass resonance, output level.
+- **Crush**, **Stutter**, **Oct Up**, **Oct Down**, **Freeze** (menu only): saturation, rhythmic
+  gating, shifted copies, and freezing the sweep.
+- **Footswitch 2**: tap toggles Freeze.
+
+### Jetstream
+
+A port of [Jetstream](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude (MIT): a classic
+flanger with every control put to work. A copy of the signal delayed by a fraction of a
+millisecond to about 20 ms is mixed back in; sweeping the delay sweeps the notches. Mono.
+
+- **Manual**, **Width**, **Rate**, **Regen**, **Color**, **Mix** (Knobs 1 to 6): where the sweep
+  sits, how far it travels, how fast, feedback, tone of the wet, dry/wet.
+- **Negative**, **ThruZero**, **Envelope**, **Shape**, **Freeze** (menu only).
+- **Footswitch 2**: tap tempo.
+
+### Mobius Phaser
+
+A port of [MobiusPhaser](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude (MIT): a
+barber-pole phaser steered by a turning Mobius strip. Two voices ride the strip half a lap apart;
+each lap sweeps a voice's notches up or down forever, and a voice fades out at the strip's seam so
+the jumps are never heard. Mono.
+
+- **Rate**, **Span**, **Width**, **Feedback**, **Mix**, **Drive** (Knobs 1 to 6).
+- **Mobius**, **Cut**, **Fall**, **Stages** (menu only).
+- **Footswitch 2**: tap tempo.
+
+### Void Choir
+
+A port of [VoidChoir](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude (MIT): a
+mechanical 12-voice chorus locked to corroded gear teeth, with a grain arpeggiator, sub, low lane,
+feedback swell and rotor. Every LFO divides down from one master clock and the triangles are
+stepped like a PSG bass channel. Mono.
+
+- **Base**, **Depth**, **Mix**, **Rate**, **Drive**, **Duty** (Knobs 1 to 6).
+- **Crush**, **Sub**, **Link A**, **Link B**, **Rotor**, **Swell** (menu only).
+- **Footswitch 2**: tap tempo.
+
+### Phosphor
+
+A port of [Phosphor](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude (MIT): a
+waveform-picture flanger. Like an oscilloscope it keeps taking a picture of the last few ms of the
+playing; every peak becomes an in-phase comb tap and every dip an inverted one, placed at that
+peak's age. A pitched note repeats its peaks once per cycle, so the taps land one period apart and
+the comb locks onto the note. Mono.
+
+- **Window**, **Refresh**, **Taps**, **Feedback**, **Sweep**, **Mix** (Knobs 1 to 6).
+- **Oct Up**, **Oct Down**, **Inverse**, **Roam**, **Freeze** (menu only).
+- **Footswitch 2**: tap toggles Freeze.
+
+### Sepulcher
+
+A port of [Sepulcher](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude (MIT): a
+three-body gravity orbit (Velocity-Verlet) steers a per-band comb, a gravity phaser, a sub and a
+reversible octave-shimmer halo; collisions add grit. Mono. Single-instance only.
+
+- **Gravity**, **Sim Rate**, **Wet**, **Shimmer**, **Feedback**, **Eccentric** (Knobs 1 to 6).
+- **Collision**, **Well**, **Reverse**, **Chaos Lock**, **Preset** (menu only).
+- **Footswitch 2**: tap tempo; hold about one second is the slingshot.
+
+### Dying Light
+
+A port of [DyingLight](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude (MIT): a
+swarm-synchronised spectral flanger. The sound is split (FFT) into 16 zones; each zone gets its own
+comb swept by its own firefly - an oscillator pulled toward the others' timing (Kuramoto), or
+pulse-coupled (Flash) - with pitch lock, a clean bass lane and a flock-breathing drive. Mono.
+
+- **Rate**, **Coupling**, **Spread**, **Manual**, **Resonance**, **Depth** (Knobs 1 to 6).
+- **Phase**, **Wide**, **Flash**, **Pitch Lock**, **Freeze** (menu only).
+- **Footswitch 2**: tap scatters the swarm; hold about one second toggles Freeze.
+
+### Saturn Mod
+
+A port of [SaturnMod](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude (MIT): modulation
+effects on a Sega Saturn sound-chip (SCSP) DSP emulator, running nine compiled microprograms (chorus,
+flanger, vibrato, phaser, tremolo, harmonic trem, ring mod, rotary, detune) with a 7-shape LFO on the
+chip's MIXS inputs. LO-FI halves the DSP rate and quantises its sample RAM to 12 bits. Mono.
+Single-instance only.
+
+- **Rate**, **Depth**, **Feedback**, **Drive**, **Tone**, **Mix** (Knobs 1 to 6).
+- **Program** (Chorus, Flanger, Vibrato, Phaser, Tremolo, Harmonic, Ring Mod, Rotary, Detune;
+  menu only), **LoFi**, **Wave** (Sine, Triangle, Square, Ramp Up, Ramp Dn, Rnd Steps, Rnd Drift),
+  **Dynamic** (menu only).
+- **Footswitch 2**: tap steps to the next program; holding it down is the RAMP (rate speeds up while
+  held).
+
 ## Delay
 
 Echoes and time-based textures, from clean repeats and tape echoes to granular and spectral effects.
@@ -1198,6 +1293,36 @@ Original to this project, assembled from the Delay and Reverb effects.
 - **Footswitch 2**: tap tempo (tap three times) sets the delay time. The left LED blinks once every
   two delay times.
 
+### CemeteryVrb
+
+A port of [CemeteryVerb](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude (MIT): the
+"Take 2" cemetery impulse response rebuilt as an algorithmic reverb - no IR loader, no convolution.
+128 measured early-reflection taps through the measured reflection kernel feed three 8-line
+feedback delay networks (Bloom about 1.5 s, Body about 15 s, Long about 25 s) with fitted EQs, plus
+an optional grain cloud (Smear to Reverse) with shimmer feedback, and an Ouija board that nudges
+the network lines with the playing. At noon the knobs match the measured IR. Mono.
+Single-instance only.
+
+- **Mix**, **Decay**, **Size**, **Tone**, **Early**, **Predelay** (Knobs 1 to 6). Early is the
+  early-reflection level with Cloud off, the cloud amount with Cloud on.
+- **Cloud**, **Shimmer**, **Ouija** (menu only), **Pitch** (Smear, Oct Up, Fifth, Oct Dn, Octaves,
+  Reverse), **Freeze**, **Infinite** (menu only).
+- **Footswitch 2**: tap steps the grain pitch; hold about one second toggles Freeze.
+
+### Saturn Verb
+
+A port of [SaturnVerb](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude (MIT): a Sega
+Saturn sound-chip (SCSP) DSP emulator running eight compiled reverb and echo microprograms (room,
+hall, plate, echo, multi-tap, swell, chorus-verb, echo-verb), with pre-delay, a feedback loop
+(Feedback), ducking, LO-FI, freeze and infinite. Two copies of the chip crossfade on a program or
+size change. Mono. Single-instance only.
+
+- **Mix**, **Decay**, **Size**, **Drive**, **Predelay**, **Mod** (Knobs 1 to 6). For the echo
+  programs Predelay is the echo time; for Swell, the swell time.
+- **Program** (Room, Hall, Plate, Echo, MultiTap, Swell, ChorusVrb, EchoVrb; menu only), **LoFi**,
+  **Duck**, **Feedback**, **Freeze**, **Infinite** (menu only).
+- **Footswitch 2**: tap steps to the next program; hold about one second toggles Freeze.
+
 ## Pitch
 
 Effects that shift the pitch of the incoming signal or add octaves.
@@ -1498,6 +1623,20 @@ Original to this project.
 - **ModSustain** (0.1 to 100%, default 50%; menu only): modulator envelope sustain level.
 - **ModRelease** (1 to 1000 ms, default 500 ms; menu only): modulator envelope release time. A
   modulator envelope that decays faster than the carrier gives a bright attack that mellows out.
+
+### Guitar FM
+
+A port of [GuitarFM](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude (MIT): a polyphonic
+YM2612-style FM guitar synth. An FFT pitch tracker finds up to six notes; each gets a four-operator
+FM voice in one of the chip's eight algorithms and one of six patches (electric piano, slap bass,
+brass, bell, organ, two-operator). How hard a note is picked sets how far its modulators are
+driven. A hi-fi guitar lane (leveller, clipping stages, cabinet) can be mixed under the synth with
+sidechain ducking, plus the console slap delay. Mono. Single-instance only.
+
+- **Depth**, **Guitar**, **Touch**, **Rate**, **Contour**, **Synth** (Knobs 1 to 6).
+- **Vibrato**, **Delay**, **Clean**, **LFO Depth**, **Arp**, **Harmony** (menu only), **Patch**
+  (E.Piano, SlapBass, Brass, Bell, Organ, 2-Op; menu only).
+- **Footswitch 2**: tap steps to the next patch; hold about one second toggles the arp.
 
 ### Drum
 

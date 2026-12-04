@@ -887,6 +887,83 @@
    "sram": 14379,
    "sdram": 1048576,
    "static_source": "object files (arm-none-eabi-size -A)"
+  },
+  "knot_phaser": {
+   "dtcm": 0,
+   "ram_d2": 0,
+   "sram": 8549,
+   "sdram": 0,
+   "static_source": "object files (arm-none-eabi-size -A)"
+  },
+  "jetstream": {
+   "dtcm": 28,
+   "ram_d2": 0,
+   "sram": 12482,
+   "sdram": 0,
+   "static_source": "object files (arm-none-eabi-size -A)"
+  },
+  "mobius_phaser": {
+   "dtcm": 20,
+   "ram_d2": 0,
+   "sram": 29519,
+   "sdram": 0,
+   "static_source": "object files (arm-none-eabi-size -A)"
+  },
+  "void_choir": {
+   "dtcm": 0,
+   "ram_d2": 0,
+   "sram": 14487,
+   "sdram": 0,
+   "static_source": "object files (arm-none-eabi-size -A)"
+  },
+  "phosphor": {
+   "dtcm": 0,
+   "ram_d2": 0,
+   "sram": 15014,
+   "sdram": 0,
+   "static_source": "object files (arm-none-eabi-size -A)"
+  },
+  "sepulcher": {
+   "dtcm": 12,
+   "ram_d2": 0,
+   "sram": 20858,
+   "sdram": 131072,
+   "static_source": "object files (arm-none-eabi-size -A)"
+  },
+  "dying_light": {
+   "dtcm": 0,
+   "ram_d2": 0,
+   "sram": 24945,
+   "sdram": 0,
+   "static_source": "object files (arm-none-eabi-size -A)"
+  },
+  "cemetery_verb": {
+   "dtcm": 24,
+   "ram_d2": 0,
+   "sram": 37206,
+   "sdram": 1969924,
+   "static_source": "object files (arm-none-eabi-size -A)"
+  },
+  "guitar_fm": {
+   "dtcm": 45275,
+   "ram_d2": 0,
+   "sram": 26521,
+   "sdram": 96000,
+   "static_source": "object files (arm-none-eabi-size -A)"
+  },
+  "saturn_mod": {
+   "dtcm": 2842,
+   "ram_d2": 0,
+   "sram": 27749,
+   "sdram": 262144,
+   "static_source": "object files (arm-none-eabi-size -A)"
+  },
+  "saturn_verb": {
+   "dtcm": 2958,
+   "ram_d2": 0,
+   "sram": 36262,
+   "sdram": 322156,
+   "static_source": "object files (arm-none-eabi-size -A)"
   }
  },
  "observed": [
