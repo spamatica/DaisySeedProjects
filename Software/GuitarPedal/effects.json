@@ -231,6 +231,16 @@
    "note": "Port of CompletedFX VoidChoir (MIT): 12-voice stepped-LFO chorus with grain arpeggiator, sub, low lane, feedback swell, rotor; single-instance only"
   },
   {
+   "id": "phosphor",
+   "origin": "CompletedFX Phosphor by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
+   "class": "PhosphorModule",
+   "header": "VeePedalDude/phosphor_module.h",
+   "sources": [
+    "Effect-Modules/VeePedalDude/phosphor_module.cpp"
+   ],
+   "note": "Port of CompletedFX Phosphor (MIT): waveform-picture flanger (scope snapshot peaks become comb taps), note anchoring, sweep, octaves, freeze; single-instance only"
+  },
+  {
    "id": "dist_bench",
    "class": "DistBenchModule",
    "header": "dist_bench_module.h",
