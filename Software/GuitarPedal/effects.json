@@ -251,6 +251,16 @@
    "note": "Port of CompletedFX Sepulcher (MIT): three-body gravity orbit steering per-band combs, a gravity phaser, sub and a reversible shimmer halo; single-instance only"
   },
   {
+   "id": "dying_light",
+   "origin": "CompletedFX DyingLight by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
+   "class": "DyingLightModule",
+   "header": "VeePedalDude/dying_light_module.h",
+   "sources": [
+    "Effect-Modules/VeePedalDude/dying_light_module.cpp"
+   ],
+   "note": "Port of CompletedFX DyingLight (MIT): swarm-synced spectral flanger, 16 FFT zones swept by Kuramoto/Flash firefly combs, pitch lock, clean bass lane, flock drive; single-instance only"
+  },
+  {
    "id": "dist_bench",
    "class": "DistBenchModule",
    "header": "dist_bench_module.h",
