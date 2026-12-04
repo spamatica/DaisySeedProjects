@@ -221,6 +221,16 @@
    "note": "Port of CompletedFX MobiusPhaser (MIT): barber-pole phaser on a Moebius strip, 2..12 stages, cut band, drive, spin-up on the second footswitch; single-instance only"
   },
   {
+   "id": "void_choir",
+   "origin": "CompletedFX VoidChoir by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
+   "class": "VoidChoirModule",
+   "header": "VeePedalDude/void_choir_module.h",
+   "sources": [
+    "Effect-Modules/VeePedalDude/void_choir_module.cpp"
+   ],
+   "note": "Port of CompletedFX VoidChoir (MIT): 12-voice stepped-LFO chorus with grain arpeggiator, sub, low lane, feedback swell, rotor; single-instance only"
+  },
+  {
    "id": "dist_bench",
    "class": "DistBenchModule",
    "header": "dist_bench_module.h",
