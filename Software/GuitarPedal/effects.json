@@ -291,6 +291,16 @@
    "note": "Port of CompletedFX SaturnMod (MIT): SCSP (Saturn sound chip) DSP emulator running 9 compiled microprograms (chorus..detune) with a 7-shape LFO; single-instance only"
   },
   {
+   "id": "saturn_verb",
+   "origin": "CompletedFX SaturnVerb by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
+   "class": "SaturnVerbModule",
+   "header": "VeePedalDude/saturn_verb_module.h",
+   "sources": [
+    "Effect-Modules/VeePedalDude/saturn_verb_module.cpp"
+   ],
+   "note": "Port of CompletedFX SaturnVerb (MIT): SCSP (Saturn sound chip) DSP emulator running 8 compiled reverb/echo microprograms (room..echo-verb) with predelay, feedback loop, duck, freeze/infinite; single-instance only"
+  },
+  {
    "id": "dist_bench",
    "class": "DistBenchModule",
    "header": "dist_bench_module.h",
