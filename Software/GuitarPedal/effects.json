@@ -191,6 +191,26 @@
    "note": "Port of CompletedFX CemeteryDelay (MIT): main delay with the cemetery IR's busy taps + grain delay, Freeze/Infinite on the alternate footswitch; single-instance only"
   },
   {
+   "id": "knot_phaser",
+   "origin": "CompletedFX KnotPhaser by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
+   "class": "KnotPhaserModule",
+   "header": "VeePedalDude/knot_phaser_module.h",
+   "sources": [
+    "Effect-Modules/VeePedalDude/knot_phaser_module.cpp"
+   ],
+   "note": "Port of CompletedFX KnotPhaser (MIT): 6-stage phaser steered by a torus-knot bead, with octaves, stutter, crush, Freeze; single-instance only"
+  },
+  {
+   "id": "jetstream",
+   "origin": "CompletedFX Jetstream by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
+   "class": "JetstreamModule",
+   "header": "VeePedalDude/jetstream_module.h",
+   "sources": [
+    "Effect-Modules/VeePedalDude/jetstream_module.cpp"
+   ],
+   "note": "Port of CompletedFX Jetstream (MIT): classic flanger, 7 sweep shapes, envelope, through-zero, tap tempo, freeze; single-instance only"
+  },
+  {
    "id": "dist_bench",
    "class": "DistBenchModule",
    "header": "dist_bench_module.h",
