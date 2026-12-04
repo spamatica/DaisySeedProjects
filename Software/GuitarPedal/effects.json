@@ -211,6 +211,16 @@
    "note": "Port of CompletedFX Jetstream (MIT): classic flanger, 7 sweep shapes, envelope, through-zero, tap tempo, freeze; single-instance only"
   },
   {
+   "id": "mobius_phaser",
+   "origin": "CompletedFX MobiusPhaser by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
+   "class": "MobiusPhaserModule",
+   "header": "VeePedalDude/mobius_phaser_module.h",
+   "sources": [
+    "Effect-Modules/VeePedalDude/mobius_phaser_module.cpp"
+   ],
+   "note": "Port of CompletedFX MobiusPhaser (MIT): barber-pole phaser on a Moebius strip, 2..12 stages, cut band, drive, spin-up on the second footswitch; single-instance only"
+  },
+  {
    "id": "dist_bench",
    "class": "DistBenchModule",
    "header": "dist_bench_module.h",
