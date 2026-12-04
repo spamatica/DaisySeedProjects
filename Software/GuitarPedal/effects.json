@@ -281,6 +281,16 @@
    "note": "Port of CompletedFX GuitarFM (MIT): polyphonic YM2612-style FM guitar synth, 6-voice 4-operator FFT-tracked voices, 6 patches, guitar lane, slap delay; single-instance only"
   },
   {
+   "id": "saturn_mod",
+   "origin": "CompletedFX SaturnMod by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
+   "class": "SaturnModModule",
+   "header": "VeePedalDude/saturn_mod_module.h",
+   "sources": [
+    "Effect-Modules/VeePedalDude/saturn_mod_module.cpp"
+   ],
+   "note": "Port of CompletedFX SaturnMod (MIT): SCSP (Saturn sound chip) DSP emulator running 9 compiled microprograms (chorus..detune) with a 7-shape LFO; single-instance only"
+  },
+  {
    "id": "dist_bench",
    "class": "DistBenchModule",
    "header": "dist_bench_module.h",
