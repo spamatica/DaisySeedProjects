@@ -241,6 +241,16 @@
    "note": "Port of CompletedFX Phosphor (MIT): waveform-picture flanger (scope snapshot peaks become comb taps), note anchoring, sweep, octaves, freeze; single-instance only"
   },
   {
+   "id": "sepulcher",
+   "origin": "CompletedFX Sepulcher by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
+   "class": "SepulcherModule",
+   "header": "VeePedalDude/sepulcher_module.h",
+   "sources": [
+    "Effect-Modules/VeePedalDude/sepulcher_module.cpp"
+   ],
+   "note": "Port of CompletedFX Sepulcher (MIT): three-body gravity orbit steering per-band combs, a gravity phaser, sub and a reversible shimmer halo; single-instance only"
+  },
+  {
    "id": "dist_bench",
    "class": "DistBenchModule",
    "header": "dist_bench_module.h",
