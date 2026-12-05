@@ -181,7 +181,7 @@
    "note": "single-instance only"
   },
   {
-   "id": "cemetery_delay",
+   "id": "vee_cemetery_delay",
    "origin": "CompletedFX CemeteryDelay by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
    "class": "CemeteryDelayModule",
    "header": "VeePedalDude/cemetery_delay_module.h",
@@ -191,7 +191,7 @@
    "note": "Port of CompletedFX CemeteryDelay (MIT): main delay with the cemetery IR's busy taps + grain delay, Freeze/Infinite on the alternate footswitch; single-instance only"
   },
   {
-   "id": "knot_phaser",
+   "id": "vee_knot_phaser",
    "origin": "CompletedFX KnotPhaser by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
    "class": "KnotPhaserModule",
    "header": "VeePedalDude/knot_phaser_module.h",
@@ -201,7 +201,7 @@
    "note": "Port of CompletedFX KnotPhaser (MIT): 6-stage phaser steered by a torus-knot bead, with octaves, stutter, crush, Freeze; single-instance only"
   },
   {
-   "id": "jetstream",
+   "id": "vee_jetstream",
    "origin": "CompletedFX Jetstream by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
    "class": "JetstreamModule",
    "header": "VeePedalDude/jetstream_module.h",
@@ -211,7 +211,7 @@
    "note": "Port of CompletedFX Jetstream (MIT): classic flanger, 7 sweep shapes, envelope, through-zero, tap tempo, freeze; single-instance only"
   },
   {
-   "id": "mobius_phaser",
+   "id": "vee_mobius_phaser",
    "origin": "CompletedFX MobiusPhaser by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
    "class": "MobiusPhaserModule",
    "header": "VeePedalDude/mobius_phaser_module.h",
@@ -221,7 +221,7 @@
    "note": "Port of CompletedFX MobiusPhaser (MIT): barber-pole phaser on a Moebius strip, 2..12 stages, cut band, drive, spin-up on the second footswitch; single-instance only"
   },
   {
-   "id": "void_choir",
+   "id": "vee_void_choir",
    "origin": "CompletedFX VoidChoir by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
    "class": "VoidChoirModule",
    "header": "VeePedalDude/void_choir_module.h",
@@ -231,7 +231,7 @@
    "note": "Port of CompletedFX VoidChoir (MIT): 12-voice stepped-LFO chorus with grain arpeggiator, sub, low lane, feedback swell, rotor; single-instance only"
   },
   {
-   "id": "phosphor",
+   "id": "vee_phosphor",
    "origin": "CompletedFX Phosphor by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
    "class": "PhosphorModule",
    "header": "VeePedalDude/phosphor_module.h",
@@ -241,7 +241,7 @@
    "note": "Port of CompletedFX Phosphor (MIT): waveform-picture flanger (scope snapshot peaks become comb taps), note anchoring, sweep, octaves, freeze; single-instance only"
   },
   {
-   "id": "sepulcher",
+   "id": "vee_sepulcher",
    "origin": "CompletedFX Sepulcher by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
    "class": "SepulcherModule",
    "header": "VeePedalDude/sepulcher_module.h",
@@ -251,7 +251,7 @@
    "note": "Port of CompletedFX Sepulcher (MIT): three-body gravity orbit steering per-band combs, a gravity phaser, sub and a reversible shimmer halo; single-instance only"
   },
   {
-   "id": "dying_light",
+   "id": "vee_dying_light",
    "origin": "CompletedFX DyingLight by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
    "class": "DyingLightModule",
    "header": "VeePedalDude/dying_light_module.h",
@@ -261,7 +261,7 @@
    "note": "Port of CompletedFX DyingLight (MIT): swarm-synced spectral flanger, 16 FFT zones swept by Kuramoto/Flash firefly combs, pitch lock, clean bass lane, flock drive; single-instance only"
   },
   {
-   "id": "cemetery_verb",
+   "id": "vee_cemetery_verb",
    "origin": "CompletedFX CemeteryVerb by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
    "class": "CemeteryVerbModule",
    "header": "VeePedalDude/cemetery_verb_module.h",
@@ -271,7 +271,7 @@
    "note": "Port of CompletedFX CemeteryVerb (MIT): the cemetery IR as an algorithmic reverb, 128 early taps + three 8-line FDNs (Bloom/Body/Long), grain cloud, Ouija board; single-instance only"
   },
   {
-   "id": "guitar_fm",
+   "id": "vee_guitar_fm",
    "origin": "CompletedFX GuitarFM by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
    "class": "GuitarFmModule",
    "header": "VeePedalDude/guitar_fm_module.h",
@@ -281,7 +281,7 @@
    "note": "Port of CompletedFX GuitarFM (MIT): polyphonic YM2612-style FM guitar synth, 6-voice 4-operator FFT-tracked voices, 6 patches, guitar lane, slap delay; single-instance only"
   },
   {
-   "id": "saturn_mod",
+   "id": "vee_saturn_mod",
    "origin": "CompletedFX SaturnMod by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
    "class": "SaturnModModule",
    "header": "VeePedalDude/saturn_mod_module.h",
@@ -291,7 +291,7 @@
    "note": "Port of CompletedFX SaturnMod (MIT): SCSP (Saturn sound chip) DSP emulator running 9 compiled microprograms (chorus..detune) with a 7-shape LFO; single-instance only"
   },
   {
-   "id": "saturn_verb",
+   "id": "vee_saturn_verb",
    "origin": "CompletedFX SaturnVerb by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
    "class": "SaturnVerbModule",
    "header": "VeePedalDude/saturn_verb_module.h",

@@ -40,7 +40,7 @@ An `effects.json` entry looks like:
 
 ```json
 {
- "id": "dying_light",
+ "id": "vee_dying_light",
  "origin": "CompletedFX DyingLight by VeePedalDude, MIT, https://github.com/VeePedalDude/CompletedFX",
  "class": "DyingLightModule",
  "header": "VeePedalDude/dying_light_module.h",
@@ -60,7 +60,7 @@ Follow these when touching or adding a port:
   `std::array<ParameterMetaData, PARAM_COUNT> s_metaData` built in a lambda with designated
   initializers (`name/valueType/valueBinCount/defaultValue/knobMapping/midiCCMapping/unit/decimals/
   displayFn`); constructor sets `m_name`, `m_paramMetaData`, calls `InitParams`. Big modules
-  (sepulcher, dying_light, cemetery_verb, guitar_fm) use pimpl: `struct Impl; std::unique_ptr<Impl> m;`
+  (vee_sepulcher, vee_dying_light, vee_cemetery_verb, vee_guitar_fm) use pimpl: `struct Impl; std::unique_ptr<Impl> m;`
   with all DSP structs in an anonymous namespace in the .cpp. The Saturn pair instead keeps the
   sketch's globals as file-scope statics plus a `s_self` pointer to read parameters from.
 - **Audio path**: one `ProcessBlock(inL, inR, outL, outR, n)`; `ProcessMono/ProcessStereo` call it
@@ -79,32 +79,32 @@ Follow these when touching or adding a port:
   Terrarium's scroll switches to `AlternateFootswitchPressed` (step a Binned param), holds to
   `AlternateFootswitchHeldFor1Second` (toggle a Bool), momentary holds to Pressed/Released pairs
   (SaturnMod's RAMP). The framework handles FS1 bypass.
-- **Memory**: big buffers are `float DSY_SDRAM_BSS s_x[N];` file statics (cemetery_delay 2×131072,
-  cemetery_verb lines ~1.5 MB + histories, saturn pair 2×65536 uint16 rings, guitar_fm delay 24000).
+- **Memory**: big buffers are `float DSY_SDRAM_BSS s_x[N];` file statics (vee_cemetery_delay 2×131072,
+  vee_cemetery_verb lines ~1.5 MB + histories, saturn pair 2×65536 uint16 rings, vee_guitar_fm delay 24000).
   "Single-instance only" is noted in the `effects.json` note. Small state lives in the module.
 - **SetEnabled(true)**: unless `IsTrailing()`, reset all small filter states and clear delay lines —
   synchronously for small buffers, chunked over samples with reads muted for the big SDRAM buffers
-  (cemetery_delay, cemetery_verb pattern: `m_clearing`/`m_clearPos` + `kClearPerSample`).
+  (vee_cemetery_delay, vee_cemetery_verb pattern: `m_clearing`/`m_clearPos` + `kClearPerSample`).
   `GetMaxTrailSeconds()` returns the longest tail the framework should keep ringing.
 - **Watch out for CMSIS macro collisions**: an enum value named `FLASH` breaks the build
-  (`stm32h750xx.h` defines `FLASH`); renamed to `FLASH_SYNC` in dying_light.
+  (`stm32h750xx.h` defines `FLASH`); renamed to `FLASH_SYNC` in vee_dying_light.
 
 ## Per-effect notes
 
 | Effect (menu name) | id | Params (knobs 1–6 first) | FS2 tap | FS2 hold | Special implementation notes |
 |---|---|---|---|---|---|
-| Cemetery Dly | `cemetery_delay` | Mix, Time, Repeats, Busy, Grain, Smear + Grain On, Pitch(6), Routing(4), Ouija, Freeze, Infinite | Freeze | Infinite | own `cemetery::` DSP namespace (committed first, not refactored onto vpd_common) |
-| Knot Phaser | `knot_phaser` | Rate, Depth, Spread, Drive, Res, Level + Crush, Stutter, Oct Up, Oct Down, Freeze | Freeze | – | torus-knot LFO |
-| Jetstream | `jetstream` | Manual, Width, Rate, Regen, Color, Mix + Negative, ThruZero, Envelope, Shape, Freeze | tap tempo | – | uses `daisysp::DelayLine` + `ReadHermite` |
-| Mobius Phaser | `mobius_phaser` | Rate, Span, Width, Feedback, Mix, Drive + Mobius, Cut, Fall, Stages | tap tempo | – | |
-| Void Choir | `void_choir` | Base, Depth, Mix, Rate, Drive, Duty + Crush, Sub, Link A/B, Rotor, Swell | tap tempo | – | 12 stepped-LFO voices |
-| Phosphor | `phosphor` | Window, Refresh, Taps, Feedback, Sweep, Mix + Oct Up/Down, Inverse, Roam, Freeze | Freeze | – | scope-snapshot comb taps |
-| Sepulcher | `sepulcher` | Gravity, Sim Rate, Wet, Shimmer, Feedback, Eccentric + Collision, Well, Reverse, Chaos Lock, Preset(3) | tap tempo | slingshot | pimpl; SDRAM shimmer halo 32768 |
-| Dying Light | `dying_light` | Rate, Coupling, Spread, Manual, Resonance, Depth + Phase, Wide, Flash, Pitch Lock, Freeze | Scatter swarm | Freeze | pimpl; own 1024-pt real FFT spread over 48-sample steps (4 stages) keyed on the sample counter; 16 Kuramoto/Flash fireflies |
-| CemeteryVrb | `cemetery_verb` | Mix, Decay, Size, Tone, Early, Predelay + Cloud, Shimmer, Ouija, Pitch(6), Freeze, Infinite | next grain pitch | Freeze | pimpl; 128 IR taps per sample, 3×8-line FDNs in SDRAM, chunked clear on enable |
-| Guitar FM | `guitar_fm` | Depth, Guitar, Touch, Rate, Contour, Synth + Vibrato, Delay, Clean, Patch(6), LFO Depth, Arp, Harmony | next patch | Arp | pimpl; the sketch's `loop()` FFT tracker is spread one stage per control step (window → 11 FFT stages → peaks → voice hand-out); `daisysp::Svf` guitar lane; SDRAM slap delay |
-| Saturn Mod | `saturn_mod` | Rate, Depth, Feedback, Drive, Tone, Mix + Program(9), LoFi, Wave(7), Dynamic | next program | RAMP (rate ×3 while held) | SCSP emulator + 9 compiled microprograms copied verbatim; 2 engine copies crossfade; rings in SDRAM; `millis()`-based layout settle replaced by a sample counter |
-| Saturn Verb | `saturn_verb` | Mix, Decay, Size, Drive, Predelay, Mod + Program(8), LoFi, Duck, Feedback, Freeze, Infinite | next program | Freeze | same SCSP core, 8 reverb/echo programs; `daisysp::DelayLine` pre-delay in SDRAM; Engine::Start clears both rings |
+| Cemetery Dly | `vee_cemetery_delay` | Mix, Time, Repeats, Busy, Grain, Smear + Grain On, Pitch(6), Routing(4), Ouija, Freeze, Infinite | Freeze | Infinite | own `cemetery::` DSP namespace (committed first, not refactored onto vpd_common) |
+| Knot Phaser | `vee_knot_phaser` | Rate, Depth, Spread, Drive, Res, Level + Crush, Stutter, Oct Up, Oct Down, Freeze | Freeze | – | torus-knot LFO |
+| Jetstream | `vee_jetstream` | Manual, Width, Rate, Regen, Color, Mix + Negative, ThruZero, Envelope, Shape, Freeze | tap tempo | – | uses `daisysp::DelayLine` + `ReadHermite` |
+| Mobius Phaser | `vee_mobius_phaser` | Rate, Span, Width, Feedback, Mix, Drive + Mobius, Cut, Fall, Stages | tap tempo | – | |
+| Void Choir | `vee_void_choir` | Base, Depth, Mix, Rate, Drive, Duty + Crush, Sub, Link A/B, Rotor, Swell | tap tempo | – | 12 stepped-LFO voices |
+| Phosphor | `vee_phosphor` | Window, Refresh, Taps, Feedback, Sweep, Mix + Oct Up/Down, Inverse, Roam, Freeze | Freeze | – | scope-snapshot comb taps |
+| Sepulcher | `vee_sepulcher` | Gravity, Sim Rate, Wet, Shimmer, Feedback, Eccentric + Collision, Well, Reverse, Chaos Lock, Preset(3) | tap tempo | slingshot | pimpl; SDRAM shimmer halo 32768 |
+| Dying Light | `vee_dying_light` | Rate, Coupling, Spread, Manual, Resonance, Depth + Phase, Wide, Flash, Pitch Lock, Freeze | Scatter swarm | Freeze | pimpl; own 1024-pt real FFT spread over 48-sample steps (4 stages) keyed on the sample counter; 16 Kuramoto/Flash fireflies |
+| CemeteryVrb | `vee_cemetery_verb` | Mix, Decay, Size, Tone, Early, Predelay + Cloud, Shimmer, Ouija, Pitch(6), Freeze, Infinite | next grain pitch | Freeze | pimpl; 128 IR taps per sample, 3×8-line FDNs in SDRAM, chunked clear on enable |
+| Guitar FM | `vee_guitar_fm` | Depth, Guitar, Touch, Rate, Contour, Synth + Vibrato, Delay, Clean, Patch(6), LFO Depth, Arp, Harmony | next patch | Arp | pimpl; the sketch's `loop()` FFT tracker is spread one stage per control step (window → 11 FFT stages → peaks → voice hand-out); `daisysp::Svf` guitar lane; SDRAM slap delay |
+| Saturn Mod | `vee_saturn_mod` | Rate, Depth, Feedback, Drive, Tone, Mix + Program(9), LoFi, Wave(7), Dynamic | next program | RAMP (rate ×3 while held) | SCSP emulator + 9 compiled microprograms copied verbatim; 2 engine copies crossfade; rings in SDRAM; `millis()`-based layout settle replaced by a sample counter |
+| Saturn Verb | `vee_saturn_verb` | Mix, Decay, Size, Drive, Predelay, Mod + Program(8), LoFi, Duck, Feedback, Freeze, Infinite | next program | Freeze | same SCSP core, 8 reverb/echo programs; `daisysp::DelayLine` pre-delay in SDRAM; Engine::Start clears both rings |
 
 ## Build, test, verify
 
@@ -146,8 +146,8 @@ uses several of the dropped effects, so that preset no longer fits alongside all
   suite passes in full (both halves), including the CemeteryDelay block-vs-per-sample equivalence
   test; `./pedal_setup lint` shows only pre-existing name-length notes.
 - NOT verified: on-pedal behaviour and CPU load. `./pedal_setup calibrate` needs the hardware.
-  The heavy modules to watch there are saturn_verb/saturn_mod (SCSP programs, one step per sample),
-  cemetery_verb (128 taps/sample from SDRAM), dying_light (FFT) and guitar_fm (6 voices × 2
+  The heavy modules to watch there are vee_saturn_verb/vee_saturn_mod (SCSP programs, one step per sample),
+  vee_cemetery_verb (128 taps/sample from SDRAM), vee_dying_light (FFT) and vee_guitar_fm (6 voices × 2
   oversampled FM ticks + tracker). The sketches were written for the same chip at -O3, and the
   staged implementations keep individual audio calls short, but real per-effect CPU% is unmeasured.
 
@@ -162,6 +162,6 @@ uses several of the dropped effects, so that preset no longer fits alongside all
   doesn't kill them.
 - Submodule noise in `git status` (`dependencies/libDaisy` modified, `dependencies/gcem` untracked)
   comes from the shallow pinned fetches used to build the libraries — pre-existing, do not commit.
-- Only cemetery_delay has a host equivalence test; the other ports are covered by build + syntax
+- Only vee_cemetery_delay has a host equivalence test; the other ports are covered by build + syntax
   checks. Adding `tests/host/test_<name>.cpp` entries (pattern: `test_cemetery_delay.cpp` +
   registration in `run_tests.sh`) would raise confidence further.
