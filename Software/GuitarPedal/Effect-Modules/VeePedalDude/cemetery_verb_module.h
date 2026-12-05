@@ -15,7 +15,7 @@ namespace bkshepherd {
 // rebuilt as an algorithmic reverb: 128 measured early-reflection taps through a reflection kernel,
 // plus three 8-line feedback delay networks (Bloom ~1.5 s, Body ~15 s, Long ~25 s) with fitted EQs,
 // a grain cloud (Smear..Reverse) and an Ouija board that nudges the network lines with your playing.
-// FS2 tap steps the grain pitch (the Terrarium's scroll switch), hold toggles Freeze; Infinite is a
+// Freeze while the left footswitch is held; Infinite is a
 // menu parameter. Mono. Single-instance only (SDRAM network lines + histories).
 class CemeteryVerbModule : public BaseEffectModule {
   public:
@@ -29,8 +29,8 @@ class CemeteryVerbModule : public BaseEffectModule {
         CLOUD,     // Terrarium SWITCH_2
         SHIMMER,   // Terrarium SWITCH_4 (needs Cloud)
         OUIJA,     // Terrarium SWITCH_1 (Drift + Ouija)
-        PITCH,     // grain pitch mode, Terrarium SWITCH_3 scroll (also FS2 tap)
-        FREEZE,    // FS2 hold
+        PITCH,     // grain pitch mode, Terrarium SWITCH_3 scroll
+        FREEZE,    // also on while the left footswitch is held
         INFINITE,  // both footswitches in the original
         PARAM_COUNT
     };
@@ -45,9 +45,9 @@ class CemeteryVerbModule : public BaseEffectModule {
     void ProcessStereoBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) override;
     void SetEnabled(bool isEnabled) override;
     float GetMaxTrailSeconds() const override { return 10.0f; }
-    bool AlternateFootswitchForTempo() const override { return false; } // tap: next pitch, hold: Freeze
-    void AlternateFootswitchPressed() override;
-    void AlternateFootswitchHeldFor1Second() override;
+    bool AlternateFootswitchForTempo() const override { return false; } // the left footswitch is Freeze (while held)
+    void AlternateFootswitchPressed() override;                          // Freeze on while the left button is held
+    void AlternateFootswitchReleased() override;                         // Freeze back to its previous state
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
@@ -56,6 +56,7 @@ class CemeteryVerbModule : public BaseEffectModule {
     struct Impl;
     std::unique_ptr<Impl> m;
     bool m_clearing = false;
+    bool m_freezeSaved = false;
     uint32_t m_clearPos = 0;
 };
 } // namespace bkshepherd

@@ -717,6 +717,8 @@ void DyingLightModule::Init(float sample_rate) {
 void DyingLightModule::ControlStep() {
     Impl &d = *m;
     vpd::Fonepole(d.rateK, GetParameterAsFloat(RATE), d.paramCoef);
+    m_ledBlink.SetHz(RateHz(d.rateK), GetSampleRate());
+    m_ledBlink.Advance(Impl::kCtrlStep);
     vpd::Fonepole(d.couplingK, GetParameterAsFloat(COUPLING), d.paramCoef);
     vpd::Fonepole(d.spreadK, GetParameterAsFloat(SPREAD), d.paramCoef);
     vpd::Fonepole(d.manualK, GetParameterAsFloat(MANUAL), d.paramCoef);
@@ -838,7 +840,10 @@ void DyingLightModule::SetEnabled(bool isEnabled) {
     }
 }
 
-void DyingLightModule::AlternateFootswitchPressed() { m->swarm.Scatter(); }
-void DyingLightModule::AlternateFootswitchHeldFor1Second() {
-    SetParameterAsBool(FREEZE, !GetParameterAsBool(FREEZE));
+void DyingLightModule::AlternateFootswitchPressed() { vpd::FreezePressed(*this, FREEZE, m_freezeSaved); }
+void DyingLightModule::AlternateFootswitchReleased() { vpd::FreezeReleased(*this, FREEZE, m_freezeSaved); }
+
+float DyingLightModule::GetBrightnessForLED(int led_id) const {
+    const float value = BaseEffectModule::GetBrightnessForLED(led_id);
+    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate
 }

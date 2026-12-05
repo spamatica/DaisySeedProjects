@@ -3,6 +3,7 @@
 #define SATURN_MOD_MODULE_H
 
 #include "../base_effect_module.h"
+#include "vpd_common.h"
 #include <cstdint>
 #ifdef __cplusplus
 
@@ -14,8 +15,8 @@ namespace bkshepherd {
 // Saturn sound-chip (SCSP) DSP emulator: nine compiled DSP microprograms (chorus, flanger, vibrato,
 // phaser, tremolo, harmonic trem, ring mod, rotary, detune) run one step per sample on the emulated
 // chip, driven by a 7-shape LFO on the chip's MIXS inputs. Two engine copies crossfade on a program
-// change. The pedal's framework takes care of bypass and of the knobs; FS2 tap steps the program,
-// holding it down is the RAMP (rate speeds up while held). Mono. Single-instance only (the two sound
+// change. The pedal's framework takes care of bypass and of the knobs; the left footswitch taps
+// the tempo (Rate) and the left LED blinks at it. Mono. Single-instance only (the two sound
 // RAM rings live in SDRAM).
 class SaturnModModule : public BaseEffectModule {
   public:
@@ -26,7 +27,7 @@ class SaturnModModule : public BaseEffectModule {
         DRIVE,      // KNOB_4
         TONE,       // KNOB_5
         MIX,        // KNOB_6
-        PROGRAM,    // SWITCH_1 scroll (also FS2 tap)
+        PROGRAM,    // SWITCH_1 scroll
         LOFI,       // SWITCH_2
         WAVE,       // SWITCH_3 scroll
         DYNAMIC,    // SWITCH_4
@@ -45,16 +46,15 @@ class SaturnModModule : public BaseEffectModule {
     void ProcessStereoBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) override;
     void SetEnabled(bool isEnabled) override;
     float GetMaxTrailSeconds() const override { return 1.0f; }
-    bool AlternateFootswitchForTempo() const override { return false; } // tap: next program, hold: RAMP
-    void AlternateFootswitchPressed() override;
-    void AlternateFootswitchReleased() override;
-    void AlternateFootswitchHeldFor1Second() override;
+    void SetTempo(uint32_t bpm) override; // the left footswitch taps the tempo: one LFO cycle per beat
+    float GetBrightnessForLED(int led_id) const override; // the left LED blinks at the Rate
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
     void ControlStep();
 
     uint32_t m_ctrl = 0;
+    vpd::TempoBlink m_ledBlink; // the left LED
 };
 } // namespace bkshepherd
 #endif

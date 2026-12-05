@@ -716,7 +716,7 @@ torus-knot modulation engine. The bead's position drives the notch sweep. Mono.
   spread between the stages, input drive, allpass resonance, output level.
 - **Crush**, **Stutter**, **Oct Up**, **Oct Down**, **Freeze** (menu only): saturation, rhythmic
   gating, shifted copies, and freezing the sweep.
-- **Footswitch 2**: tap toggles Freeze.
+- **Footswitch 2**: Freeze while held (back to the menu's Freeze setting on release). The second LED blinks at Rate.
 
 ### Jetstream
 
@@ -727,7 +727,7 @@ millisecond to about 20 ms is mixed back in; sweeping the delay sweeps the notch
 - **Manual**, **Width**, **Rate**, **Regen**, **Color**, **Mix** (Knobs 1 to 6): where the sweep
   sits, how far it travels, how fast, feedback, tone of the wet, dry/wet.
 - **Negative**, **ThruZero**, **Envelope**, **Shape**, **Freeze** (menu only).
-- **Footswitch 2**: tap tempo.
+- **Footswitch 2**: Freeze while held (back to the menu's Freeze setting on release). The second LED blinks at the sweep rate (Rate, or a tempo from MIDI).
 
 ### Mobius Phaser
 
@@ -738,7 +738,7 @@ the jumps are never heard. Mono.
 
 - **Rate**, **Span**, **Width**, **Feedback**, **Mix**, **Drive** (Knobs 1 to 6).
 - **Mobius**, **Cut**, **Fall**, **Stages** (menu only).
-- **Footswitch 2**: tap tempo.
+- **Footswitch 2**: tap tempo (one lap per beat); the second LED blinks at Rate.
 
 ### Void Choir
 
@@ -749,7 +749,7 @@ stepped like a PSG bass channel. Mono.
 
 - **Base**, **Depth**, **Mix**, **Rate**, **Drive**, **Duty** (Knobs 1 to 6).
 - **Crush**, **Sub**, **Link A**, **Link B**, **Rotor**, **Swell** (menu only).
-- **Footswitch 2**: tap tempo.
+- **Footswitch 2**: tap tempo (one LFO cycle per beat); the second LED blinks at Rate.
 
 ### Phosphor
 
@@ -761,7 +761,7 @@ the comb locks onto the note. Mono.
 
 - **Window**, **Refresh**, **Taps**, **Feedback**, **Sweep**, **Mix** (Knobs 1 to 6).
 - **Oct Up**, **Oct Down**, **Inverse**, **Roam**, **Freeze** (menu only).
-- **Footswitch 2**: tap toggles Freeze.
+- **Footswitch 2**: Freeze while held (back to the menu's Freeze setting on release). The second LED blinks at Sweep (steady with Sweep off).
 
 ### Sepulcher
 
@@ -771,7 +771,7 @@ reversible octave-shimmer halo; collisions add grit. Mono. Single-instance only.
 
 - **Gravity**, **Sim Rate**, **Wet**, **Shimmer**, **Feedback**, **Eccentric** (Knobs 1 to 6).
 - **Collision**, **Well**, **Reverse**, **Chaos Lock**, **Preset** (menu only).
-- **Footswitch 2**: tap tempo; hold about one second is the slingshot.
+- **Footswitch 2**: the slingshot while held.
 
 ### Dying Light
 
@@ -782,7 +782,7 @@ pulse-coupled (Flash) - with pitch lock, a clean bass lane and a flock-breathing
 
 - **Rate**, **Coupling**, **Spread**, **Manual**, **Resonance**, **Depth** (Knobs 1 to 6).
 - **Phase**, **Wide**, **Flash**, **Pitch Lock**, **Freeze** (menu only).
-- **Footswitch 2**: tap scatters the swarm; hold about one second toggles Freeze.
+- **Footswitch 2**: Freeze while held (back to the menu's Freeze setting on release). The second LED blinks at Rate.
 
 ### Saturn Mod
 
@@ -796,8 +796,8 @@ Single-instance only.
 - **Program** (Chorus, Flanger, Vibrato, Phaser, Tremolo, Harmonic, Ring Mod, Rotary, Detune;
   menu only), **LoFi**, **Wave** (Sine, Triangle, Square, Ramp Up, Ramp Dn, Rnd Steps, Rnd Drift),
   **Dynamic** (menu only).
-- **Footswitch 2**: tap steps to the next program; holding it down is the RAMP (rate speeds up while
-  held).
+- **Footswitch 2**: tap tempo (one LFO cycle per beat; Rotary: one horn turn; not for Ring Mod); the
+  second LED blinks at the modulation rate.
 
 ## Delay
 
@@ -869,7 +869,8 @@ backward. Mono: both outputs carry the same signal. Switching it on starts from 
 - **Freeze** (off or on, default off; menu only): what's in the delays loops forever, new playing
   stays out.
 - **Infinite** (off or on, default off; menu only): repeats never fade and you keep layering on top.
-- **Footswitch 2**: tap toggles Freeze; hold about one second toggles Infinite.
+- **Footswitch 2**: Freeze while held (back to the menu's Freeze setting on release). The second LED blinks at
+  the delay Time.
 
 ### Multi Delay
 
@@ -1307,7 +1308,7 @@ Single-instance only.
   early-reflection level with Cloud off, the cloud amount with Cloud on.
 - **Cloud**, **Shimmer**, **Ouija** (menu only), **Pitch** (Smear, Oct Up, Fifth, Oct Dn, Octaves,
   Reverse), **Freeze**, **Infinite** (menu only).
-- **Footswitch 2**: tap steps the grain pitch; hold about one second toggles Freeze.
+- **Footswitch 2**: Freeze while held (back to the menu's Freeze setting on release).
 
 ### Saturn Verb
 
@@ -1321,7 +1322,7 @@ size change. Mono. Single-instance only.
   programs Predelay is the echo time; for Swell, the swell time.
 - **Program** (Room, Hall, Plate, Echo, MultiTap, Swell, ChorusVrb, EchoVrb; menu only), **LoFi**,
   **Duck**, **Feedback**, **Freeze**, **Infinite** (menu only).
-- **Footswitch 2**: tap steps to the next program; hold about one second toggles Freeze.
+- **Footswitch 2**: Freeze while held (back to the menu's Freeze setting on release).
 
 ## Pitch
 
@@ -1636,7 +1637,7 @@ sidechain ducking, plus the console slap delay. Mono. Single-instance only.
 - **Depth**, **Guitar**, **Touch**, **Rate**, **Contour**, **Synth** (Knobs 1 to 6).
 - **Vibrato**, **Delay**, **Clean**, **LFO Depth**, **Arp**, **Harmony** (menu only), **Patch**
   (E.Piano, SlapBass, Brass, Bell, Organ, 2-Op; menu only).
-- **Footswitch 2**: tap steps to the next patch; hold about one second toggles the arp.
+- **Footswitch 2**: tap tempo (one cycle of the LFO lane per beat); the second LED blinks at it.
 
 ### Drum
 

@@ -2,8 +2,8 @@
 // MIT) to the bkshepherd effect-module framework. The measured cemetery IR rebuilt as an algorithmic
 // reverb: 128 early-reflection taps through the measured reflection kernel, into three 8-line FDNs
 // (Bloom / Body / Long) with fitted EQs, plus a grain cloud and an Ouija board that nudges the network
-// lines with the playing. The pedal's framework takes care of bypass; FS2 tap steps the grain pitch
-// (the Terrarium's scroll switch), hold toggles Freeze, Infinite is a menu parameter.
+// lines with the playing. The pedal's framework takes care of bypass; Freeze is on while the left
+// footswitch is held, Infinite is a menu parameter.
 // Control updates run every 16 samples (the sketch's MOD_STEP) keyed on a sample counter, so the
 // block and per-sample paths stay identical.
 #include "cemetery_verb_module.h"
@@ -954,11 +954,6 @@ void CemeteryVerbModule::SetEnabled(bool isEnabled) {
     }
 }
 
-void CemeteryVerbModule::AlternateFootswitchPressed() { // the Terrarium's scroll switch: next grain pitch
-    const int p = GetParameterAsBinnedValue(PITCH);
-    SetParameterAsBinnedValue(PITCH, p >= kPitchModes ? 1 : p + 1);
-}
+void CemeteryVerbModule::AlternateFootswitchPressed() { vpd::FreezePressed(*this, FREEZE, m_freezeSaved); }
 
-void CemeteryVerbModule::AlternateFootswitchHeldFor1Second() {
-    SetParameterAsBool(FREEZE, !GetParameterAsBool(FREEZE));
-}
+void CemeteryVerbModule::AlternateFootswitchReleased() { vpd::FreezeReleased(*this, FREEZE, m_freezeSaved); }

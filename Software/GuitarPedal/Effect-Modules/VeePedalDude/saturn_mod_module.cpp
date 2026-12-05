@@ -4,7 +4,8 @@
 // below) run one step per sample on the emulated chip, driven by a 7-shape LFO on the chip's MIXS
 // inputs; two engine copies crossfade on a program change. The sketch's Terrarium knob/switch reads
 // are replaced by the module's parameters, its footswitch logic by the alternate-footswitch hooks
-// (tap = next program, hold = RAMP), and the pedal framework takes care of bypass. Control updates
+// (the left footswitch taps the tempo, the left LED blinks at the rate), and the pedal framework
+// takes care of bypass. Control updates
 // run every kCtrlStep samples keyed on a sample counter, so the block and per-sample paths stay
 // identical. The two sound RAM rings (2 x 64 K words) live in SDRAM; single-instance only.
 #include "saturn_mod_module.h"
@@ -42,10 +43,7 @@ const float EDGE_MS          = 8.0f;     // ms: square / ramp / step edges are r
                                          //   no pitch jumps on the delay programs). Safe 1..20
 const float WAVE_GLIDE_MS    = 120.0f;   // ms a new shape (SWITCH_3) glides in over. Safe 20..500
 
-// --- RAMP (FOOTSWITCH_2) and tap tempo (FOOTSWITCH_1 + 2) ---------------------
-const float RAMP_MULT        = 3.0f;     // x the rate while FOOTSWITCH_2 is held. Safe 1.5..8
-const float RAMP_UP_MS       = 700.0f;   // ms to speed up. Safe 50..3000
-const float RAMP_DOWN_MS     = 1400.0f;  // ms to slow back. Safe 50..5000
+// --- tap tempo (FOOTSWITCH_1 + 2 in the sketch; the left footswitch here) ----------
 const float TAP_MAX_MS       = 2500.0f;  // ms: two taps further apart than this start over. Safe 1000..5000
 const float TAP_RELEASE      = 0.04f;    // 0..1: turning RATE this far leaves tap tempo. Safe 0.01..0.2
 
@@ -78,9 +76,6 @@ const float RING_WOBBLE_HZ   = 5.0f;     // Hz of that wobble. Safe 0.5..20
 const float RING_EDGE_X      = 4.0f;     // x the carrier's pitch: where its edges are rounded off (lower = softer). Safe 3..40
 const float ROTARY_SLOW_MIN_HZ = 0.3f;   // Hz the rotors spin at RATE = 0 (slow). Safe 0.1..2
 const float ROTARY_SLOW_MAX_HZ = 1.5f;   // Hz at full RATE. Safe 0.5..3
-const float ROTARY_FAST      = 7.0f;     // x for fast (FOOTSWITCH_2 held). Safe 2..12
-const float ROTARY_HORN_MS   = 700.0f;   // ms for the horn to change speed. Safe 100..3000
-const float ROTARY_DRUM_MS   = 3000.0f;  // ms for the drum (heavier: slower). Safe 300..8000
 const float ROTARY_DRUM_RATIO = 0.85f;   // x the horn's speed. Safe 0.5..1
 const float ROTARY_XOVER_HZ  = 800.0f;   // Hz between drum and horn. Safe 300..2000
 const float ROTARY_HORN_MS_DOPPLER = 0.5f; // ms the horn's path changes the delay. Safe 0.1..1.5
@@ -1341,7 +1336,7 @@ daisysp::Tone lofi_lp;
 int16_t coef_target[SHARED_COEFS];
 float drive_target = 1.0f, boost_target = 1.0f, wet_comp_target = 1.0f, tone_target = 20000.0f, mix_target = 0.5f;
 float rate_hz = 1.0f, depth = 0.5f, feedback = 0.0f, fs_g = 48000.0f;
-bool lofi_wanted = false, dynamic_on = false, ramp_held = false, rotary = false;
+bool lofi_wanted = false, dynamic_on = false, rotary = false;
 int program = START_PROGRAM, wave = START_WAVE;
 int targets_for = -1;
 bool running_lofi = false;
@@ -1351,6 +1346,12 @@ float DrivePush(float k)   { return fmaxf(0.0f, (k - DRIVE_CLEAN_UNTIL) / (1.0f 
 float DriveDb(float k)     { return DRIVE_PRE_MAX_DB * DrivePush(k); }
 float InGain(float k)      { return IN_GAIN_MIN + (IN_GAIN_MAX - IN_GAIN_MIN) * DrivePush(k); }
 float RateHz(float k)      { return RATE_MIN_HZ * powf(RATE_MAX_HZ / RATE_MIN_HZ, k); }
+// The modulation rate the left LED blinks at: the LFO, the rotary's horn, none for the ring mod (audio rate)
+float LfoHz(int kind, float k) {
+  if (kind == K_RING) return 0.0f;
+  if (kind == K_ROTARY) return ROTARY_SLOW_MIN_HZ + (ROTARY_SLOW_MAX_HZ - ROTARY_SLOW_MIN_HZ) * k;
+  return RateHz(k);
+}
 float ToneHz(float k)      { return TONE_MIN_HZ * powf(TONE_MAX_HZ / TONE_MIN_HZ, k); }
 
 void UpdateTargets() {      // control step: params -> coefficients and targets
@@ -1404,7 +1405,7 @@ int32_t Off(float samples, float max_samples) { return (int32_t)lrintf(fminf(fma
 int32_t Gain(float g) { return (int32_t)lrintf(fminf(fmaxf(g, -1.0f), 0.999998f) * 524287.0f); }
 
 struct ModState {           // the per-engine part of the LFO side (DETUNE's ramps, ROTARY's rotors)
-  float carrier_lp = 0.0f, det_ph[2] = {0.0f, 0.5f}, horn_ph = 0.0f, drum_ph = 0.0f, horn_mult = 1.0f, drum_mult = 1.0f;
+  float carrier_lp = 0.0f, det_ph[2] = {0.0f, 0.5f}, horn_ph = 0.0f, drum_ph = 0.0f;
 };
 
 // u: the LFO (0..1, after DYNAMIC), d: depth (0..1), hz: the rate, fs: the DSP's rate, max: the line's room
@@ -1443,11 +1444,8 @@ static void Fill(int kind, ModState& m, int32_t* mx, float u, float d, float hz,
       break;
     }
     case K_ROTARY: {
-      const float target = ramp_held ? ROTARY_FAST : 1.0f;
-      vpd::Fonepole(m.horn_mult, target, CoefFromMs(ROTARY_HORN_MS, fs));
-      vpd::Fonepole(m.drum_mult, target, CoefFromMs(ROTARY_DRUM_MS, fs));
-      m.horn_ph += hz * m.horn_mult / fs; m.horn_ph -= floorf(m.horn_ph);
-      m.drum_ph += hz * ROTARY_DRUM_RATIO * m.drum_mult / fs; m.drum_ph -= floorf(m.drum_ph);
+      m.horn_ph += hz / fs; m.horn_ph -= floorf(m.horn_ph);
+      m.drum_ph += hz * ROTARY_DRUM_RATIO / fs; m.drum_ph -= floorf(m.drum_ph);
       const float hs = sinf(2.0f * vpd::kPi * m.horn_ph), hc = cosf(2.0f * vpd::kPi * m.horn_ph);
       const float ds = sinf(2.0f * vpd::kPi * m.drum_ph), dc = cosf(2.0f * vpd::kPi * m.drum_ph);
       mx[1] = Off((1.0f + d * hs) * ROTARY_HORN_MS_DOPPLER * ms, max_off);
@@ -1530,8 +1528,8 @@ void SetCarrierShape(int w) {               // RING MOD: shapes 1..5 band-limite
 // =============================================================================
 // AUDIO
 // =============================================================================
-float held_wet = 0.0f, lofi_acc = 0.0f, wet_comp = 1.0f, wet_coef = 0.001f, ramp_mult = 1.0f;
-float ramp_up = 0.0001f, ramp_down = 0.0001f, dyn_env = 0.0f, dyn_att = 0.01f, dyn_rel = 0.0001f;
+float held_wet = 0.0f, lofi_acc = 0.0f, wet_comp = 1.0f, wet_coef = 0.001f;
+float dyn_env = 0.0f, dyn_att = 0.01f, dyn_rel = 0.0001f;
 bool lofi_phase = false;
 int coef_step = 1;
 
@@ -1707,9 +1705,9 @@ void SaturnModModule::ControlStep() {
     soft_gate.Update();
     SetCarrierShape(wave);
     fs_g = DspRate(running_lofi);
-    ramp_up = vpd::CoefFromMs(RAMP_UP_MS, fs_g);
-    ramp_down = vpd::CoefFromMs(RAMP_DOWN_MS, fs_g); // (LO-FI halves fs)
     rotary = PROGRAMS[eng[act].prog].kind == K_ROTARY;
+    m_ledBlink.SetHz(LfoHz(PROGRAMS[program].kind, Knob(RATE)), GetSampleRate());
+    m_ledBlink.Advance(kCtrlStep);
 }
 
 void SaturnModModule::ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) {
@@ -1729,13 +1727,12 @@ void SaturnModModule::ProcessBlock(const float *inL, const float *inR, float *ou
         const float level = PROGRAM_LEVEL[e.prog];
         if (!running_lofi || (lofi_phase = !lofi_phase)) { // LO-FI: the DSP runs every other sample
             const float s = running_lofi ? 0.5f * (send + lofi_acc) : send;
-            vpd::Fonepole(ramp_mult, ramp_held && !rotary ? RAMP_MULT : 1.0f, ramp_held ? ramp_up : ramp_down);
             const float dyn = dynamic_on ? fminf(1.0f, dyn_env / DYN_FULL_LEVEL) : 1.0f;
             const float d = depth * (dynamic_on ? DYN_MIN_DEPTH + (1.0f - DYN_MIN_DEPTH) * dyn : 1.0f);
             const float k_rate = Knob(RATE);
             const float hz = (p.kind == K_RING ? RING_MIN_HZ * powf(RING_MAX_HZ / RING_MIN_HZ, k_rate)
                               : (rotary ? ROTARY_SLOW_MIN_HZ + (ROTARY_SLOW_MAX_HZ - ROTARY_SLOW_MIN_HZ) * k_rate
-                              : rate_hz * ramp_mult)) *
+                              : rate_hz)) *
                              (dynamic_on ? 1.0f + DYN_RATE * dyn : 1.0f);
             const float u = lfo.Process(p.kind == K_RING || rotary ? rate_hz : hz, fs_g, wave);
             int32_t mx[MIXS_N] = {0};
@@ -1851,7 +1848,6 @@ void SaturnModModule::SetEnabled(bool isEnabled) {
         wobble.SetFreq(RING_WOBBLE_HZ);
         held_wet = lofi_acc = 0.0f;
         wet_comp = 1.0f;
-        ramp_mult = 1.0f;
         dyn_env = 0.0f;
         lofi_phase = false;
         UpdateTargets();
@@ -1864,11 +1860,18 @@ void SaturnModModule::SetEnabled(bool isEnabled) {
     }
 }
 
-void SaturnModModule::AlternateFootswitchPressed() { // the Terrarium's program scroll switch
-    const int p = GetParameterAsBinnedValue(PROGRAM);
-    SetParameterAsBinnedValue(PROGRAM, p >= 9 ? 1 : p + 1);
+void SaturnModModule::SetTempo(uint32_t bpm) { // one LFO cycle (rotary: one horn turn) per beat
+    const float hz = (float)bpm / 60.0f;
+    switch (PROGRAMS[program].kind) {
+    case K_RING: return; // Rate is the carrier pitch there, not a tempo
+    case K_ROTARY:
+        SetParameterAsMagnitude(RATE, vpd::Clamp((hz - ROTARY_SLOW_MIN_HZ) / (ROTARY_SLOW_MAX_HZ - ROTARY_SLOW_MIN_HZ), 0.0f, 1.0f));
+        return;
+    default: SetParameterAsMagnitude(RATE, vpd::RateParamFromHz(hz, RATE_MIN_HZ, RATE_MAX_HZ)); return;
+    }
 }
 
-void SaturnModModule::AlternateFootswitchHeldFor1Second() { ramp_held = true; } // RAMP: rate up while held
-
-void SaturnModModule::AlternateFootswitchReleased() { ramp_held = false; }
+float SaturnModModule::GetBrightnessForLED(int led_id) const {
+    const float value = BaseEffectModule::GetBrightnessForLED(led_id);
+    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate
+}

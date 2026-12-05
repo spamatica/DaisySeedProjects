@@ -15,7 +15,7 @@ namespace bkshepherd {
 // multi-tap, swell, chorus-verb, echo-verb) run one step per sample on the emulated chip, with
 // pre-delay, loop feedback ("pack"), a chip guard, ducking, LO-FI, freeze and infinite. Two engine
 // copies crossfade on a program or size change. The pedal's framework takes care of bypass and of
-// the knobs; FS2 tap steps the program, hold toggles Freeze (Infinite is a menu parameter). Mono.
+// the knobs; Freeze is on while the left footswitch is held (Infinite is a menu parameter). Mono.
 // Single-instance only (the two sound RAM rings live in SDRAM).
 class SaturnVerbModule : public BaseEffectModule {
   public:
@@ -26,11 +26,11 @@ class SaturnVerbModule : public BaseEffectModule {
         DRIVE,       // KNOB_4
         PREDELAY,    // KNOB_5 (echo programs: the echo time; SWELL: the swell time)
         MOD,         // KNOB_6
-        PROGRAM,     // SWITCH_1 scroll (also FS2 tap)
+        PROGRAM,     // SWITCH_1 scroll
         LOFI,        // SWITCH_2
         DUCK,        // SWITCH_3
         FEEDBACK,    // SWITCH_4
-        FREEZE,      // FS2 hold
+        FREEZE,      // also on while the left footswitch is held
         INFINITE,    // FOOTSWITCH_1+2 in the original
         PARAM_COUNT
     };
@@ -47,9 +47,9 @@ class SaturnVerbModule : public BaseEffectModule {
     void ProcessStereoBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) override;
     void SetEnabled(bool isEnabled) override;
     float GetMaxTrailSeconds() const override { return 10.0f; }
-    bool AlternateFootswitchForTempo() const override { return false; } // tap: next program, hold: Freeze
-    void AlternateFootswitchPressed() override;
-    void AlternateFootswitchHeldFor1Second() override;
+    bool AlternateFootswitchForTempo() const override { return false; } // the left footswitch is Freeze (while held)
+    void AlternateFootswitchPressed() override;                          // Freeze on while the left button is held
+    void AlternateFootswitchReleased() override;                         // Freeze back to its previous state
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
@@ -57,6 +57,7 @@ class SaturnVerbModule : public BaseEffectModule {
     void ResetDsp(float sample_rate);
 
     uint32_t m_ctrl = 0;
+    bool m_freezeSaved = false;
 };
 } // namespace bkshepherd
 #endif

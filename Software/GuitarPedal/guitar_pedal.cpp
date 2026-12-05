@@ -133,6 +133,7 @@ bool *switchDoubleEnabledCache = nullptr;
 TapTempoSeries alternateTapSeries; // tap tempo of the second footswitch
 int *switchEnabledSamplesTilIdle = nullptr;
 bool alternateHeldFor1SecondTriggered = false;
+BaseEffectModule *alternatePressedEffect = nullptr; // the effect that got AlternateFootswitchPressed, until Released
 
 // Tempo
 bool needToChangeTempo = false;
@@ -364,16 +365,20 @@ void processFootswitches(size_t size, Settings &settings)
         if (!chainSlots.Active() && effectOn && switchPressed &&
             i == hardware.GetPreferredSwitchIDForSpecialFunctionType(SpecialFunctionType::Alternate)) {
             activeEffect->AlternateFootswitchPressed();
+            alternatePressedEffect = activeEffect;
             needToRefreshMenuParameterValues = true;
         }
 
         bool switchReleased = hardware.switches[i].FallingEdge();
         if (switchReleased && i == hardware.GetPreferredSwitchIDForSpecialFunctionType(SpecialFunctionType::Alternate)) {
             alternateHeldFor1SecondTriggered = false;
-        }
-        if (!chainSlots.Active() && effectOn && switchReleased && i == hardware.GetPreferredSwitchIDForSpecialFunctionType(SpecialFunctionType::Alternate)) {
-            activeEffect->AlternateFootswitchReleased();
-            needToRefreshMenuParameterValues = true;
+            // Released goes to the effect that got Pressed, even if it was bypassed or another effect
+            // was selected while the button was held, so momentary actions (e.g. Freeze) always end.
+            if (alternatePressedEffect != nullptr) {
+                alternatePressedEffect->AlternateFootswitchReleased();
+                alternatePressedEffect = nullptr;
+                needToRefreshMenuParameterValues = true;
+            }
         }
 
         bool switchHeld = hardware.switches[i].TimeHeldMs() >= 1000.f;

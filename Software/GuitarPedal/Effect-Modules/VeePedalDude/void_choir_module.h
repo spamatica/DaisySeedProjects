@@ -14,7 +14,7 @@ namespace bkshepherd {
 // Void Choir: port of VoidChoir by VeePedalDude (CompletedFX, MIT) — "the Ancient Void Choir of
 // Discarded Gears". A 12-voice stepped-LFO chorus with a grain arpeggiator gated by two PWM LFOs, a
 // sub octave, a tight low lane, a feedback swell into self-oscillation, crush and a 6-step rotor
-// arpeggiator (hold the second footswitch). Mono. Single-instance only.
+// arpeggiator (Rotor); the left footswitch taps the tempo. Mono. Single-instance only.
 class VoidChoirModule : public BaseEffectModule {
   public:
     enum Param {
@@ -43,9 +43,8 @@ class VoidChoirModule : public BaseEffectModule {
     void ProcessStereoBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) override;
     void SetEnabled(bool isEnabled) override;
     float GetMaxTrailSeconds() const override { return 4.0f; }
-    bool AlternateFootswitchForTempo() const override { return false; } // hold: rotor arpeggiator
-    void AlternateFootswitchPressed() override;
-    void AlternateFootswitchReleased() override;
+    void SetTempo(uint32_t bpm) override; // no Freeze parameter: the left footswitch taps the tempo (Rate)
+    float GetBrightnessForLED(int led_id) const override; // the left LED blinks at the Rate
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
@@ -337,11 +336,11 @@ class VoidChoirModule : public BaseEffectModule {
     // block-rate smoothed params
     float m_baseK = 0.5f, m_depthK = 0.5f, m_mixK = 0.5f, m_rateK = 0.5f, m_driveK = 0.0f, m_dutyK = 0.5f;
     float m_linkA = 0.0f, m_linkB = 0.0f, m_rotorOn = 0.0f, m_swell = 0.0f, m_subT = 0.0f, m_crushT = 0.0f;
-    bool m_rotorHeld = false;
     float m_rotorBaseMs = 0.0f;
     // ramps
     vpd::Ramp m_driveG, m_driveIg, m_makeup, m_fbAmt, m_subG, m_crushAmt, m_mixR, m_baseR, m_depthR;
     uint32_t m_ctrl = 0;
+    vpd::TempoBlink m_ledBlink; // the left LED
 };
 } // namespace bkshepherd
 #endif

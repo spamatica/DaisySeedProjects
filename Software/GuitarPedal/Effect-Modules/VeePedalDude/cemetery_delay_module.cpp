@@ -3,8 +3,8 @@
 // with whole-sample reads whose Busy knob fills each repeat cycle with the cemetery IR's 24 strongest
 // echoes, and a grain delay (Smear to a scattered cloud) with six pitch modes and four routings between
 // the two. The Ouija board (optional) lifts individual Busy taps and leans the grains with the playing.
-// The pedal's framework takes care of bypass and of the knobs; the alternate footswitch is Freeze (tap)
-// / Infinite (hold).
+// The pedal's framework takes care of bypass and of the knobs; the left footswitch sets Freeze while it
+// is held, and the left LED blinks at the tempo implied by Time.
 #include "cemetery_delay_module.h"
 #include <array>
 #include <cmath>
@@ -232,7 +232,9 @@ void CemeteryDelayModule::ControlStep() {
     cemetery::Fonepole(m_smear, GetParameterAsFloat(SMEAR), m_cBlock);
 
     const float sr = GetSampleRate();
-    int t = (int)(kTimeMinMs * powf(kTimeMaxMs / kTimeMinMs, GetParameterAsFloat(TIME)) * 0.001f * sr);
+    const float time_ms = kTimeMinMs * powf(kTimeMaxMs / kTimeMinMs, GetParameterAsFloat(TIME));
+    m_ledBlink.SetBeat(time_ms * 0.001f, sr); // left LED blinks at the implied tempo
+    int t = (int)(time_ms * 0.001f * sr);
     if (t < 1) t = 1;
     if (t > kMainLen - 16) t = kMainLen - 16;
     m_main.SetTime(t);
@@ -254,6 +256,7 @@ void CemeteryDelayModule::ProcessBlock(const float *inL, const float *inR, float
     for (size_t i = 0; i < n; i++) {
         if ((m_ctrl & (kCtrlStep - 1)) == 0) ControlStep();
         m_ctrl++;
+        m_ledBlink.Step();
 
         Fonepole(m_dryG, m_dryT, m_cKnob);
         Fonepole(m_wetG, m_wetT, m_cKnob);
@@ -352,14 +355,14 @@ void CemeteryDelayModule::SetEnabled(bool isEnabled) {
     }
 }
 
-void CemeteryDelayModule::AlternateFootswitchPressed() {
-    const bool fz = !GetParameterAsBool(FREEZE);
-    SetParameterAsBool(FREEZE, fz);
-    if (fz) SetParameterAsBool(INFINITE, false);
-}
+void CemeteryDelayModule::AlternateFootswitchPressed() { vpd::FreezePressed(*this, FREEZE, m_freezeSaved); }
 
-void CemeteryDelayModule::AlternateFootswitchHeldFor1Second() {
-    const bool inf = !GetParameterAsBool(INFINITE);
-    SetParameterAsBool(INFINITE, inf);
-    if (inf) SetParameterAsBool(FREEZE, false);
+void CemeteryDelayModule::AlternateFootswitchReleased() { vpd::FreezeReleased(*this, FREEZE, m_freezeSaved); }
+
+float CemeteryDelayModule::GetBrightnessForLED(int led_id) const {
+    const float value = BaseEffectModule::GetBrightnessForLED(led_id);
+    if (led_id == 1) { // the left LED blinks at the tempo implied by Time
+        return value * m_ledBlink.Value();
+    }
+    return value;
 }

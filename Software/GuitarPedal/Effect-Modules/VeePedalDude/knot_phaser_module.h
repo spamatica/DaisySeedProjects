@@ -41,14 +41,17 @@ class KnotPhaserModule : public BaseEffectModule {
     void ProcessMonoBlock(const float *in, float *outL, float *outR, size_t n) override;
     void ProcessStereoBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) override;
     void SetEnabled(bool isEnabled) override;
-    bool AlternateFootswitchForTempo() const override { return false; } // the second footswitch toggles Freeze
-    void AlternateFootswitchPressed() override;
+    bool AlternateFootswitchForTempo() const override { return false; } // the left footswitch is Freeze (while held)
+    void AlternateFootswitchPressed() override;                          // Freeze on while the left button is held
+    void AlternateFootswitchReleased() override;                         // Freeze back to its previous state
+    float GetBrightnessForLED(int led_id) const override; // the left LED blinks at the Rate
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
     void ControlStep();
 
     static constexpr int kCtrlStep = 16;
+    bool m_freezeSaved = false;
     static constexpr int kStages = 6;
     static constexpr int kKnotP = 2, kKnotQ = 3;
 
@@ -215,6 +218,7 @@ class KnotPhaserModule : public BaseEffectModule {
     int m_crushHold = 1;
     float m_crushStep = 0.2f;
     uint32_t m_ctrl = 0;
+    vpd::TempoBlink m_ledBlink; // the left LED
 };
 } // namespace bkshepherd
 #endif

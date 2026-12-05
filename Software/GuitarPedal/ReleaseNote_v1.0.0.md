@@ -41,7 +41,7 @@ been available, for instance midi is untested (though not touched) in this relea
 - **Cemetery Dly:** a port of [CemeteryDelay](https://github.com/VeePedalDude/CompletedFX) by
   VeePedalDude (MIT): a bold main delay whose Busy knob fills each repeat cycle with a cemetery
   impulse response's echoes, plus a grain delay (Smear, pitch modes, four routings between the two),
-  an Ouija board that reacts to the playing, and Freeze/Infinite on the second footswitch.
+  an Ouija board that reacts to the playing, and Freeze while the second footswitch is held.
 - **Eleven more ports of [CompletedFX](https://github.com/VeePedalDude/CompletedFX) by VeePedalDude
   (MIT)**, all in `Effect-Modules/VeePedalDude/`: **Knot Phaser** and **Mobius Phaser** (phasers
   steered by a torus knot / a Mobius strip), **Jetstream** (a classic flanger), **Void Choir**
@@ -53,7 +53,12 @@ been available, for instance midi is untested (though not touched) in this relea
   three FDNs, grain cloud, Ouija board), and **Guitar FM** (a polyphonic YM2612-style FM guitar
   synth with FFT pitch tracking and six patches). To fit all of them in the 480 KB code SRAM region,
   the default effect selection drops Dirty Verb, Spring Reverb, Tape Delay and Dual Echo (they stay
-  in `effects.json`, one `./pedal_setup enable` away).
+  in `effects.json`, one `./pedal_setup enable` away). The second footswitch follows one rule
+  across these ports: where the effect has a Freeze parameter, Freeze is on while the footswitch is
+  held (Cemetery Dly, Knot Phaser, Jetstream, Phosphor, Dying Light, CemeteryVrb, Saturn Verb);
+  otherwise it taps the tempo into Rate (Mobius Phaser, Void Choir, Guitar FM, Saturn Mod), except
+  Sepulcher, which has no tempo-like parameter and keeps its slingshot while held. The second LED
+  blinks at the effect's time or rate (Phosphor: its Sweep) where it has one.
 
 ## Effect-chains
 - Configuration of pedal-chains can now be done in `pedal_setup` which should make using it easier 

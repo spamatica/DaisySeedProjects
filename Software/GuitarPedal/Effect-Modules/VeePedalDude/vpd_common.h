@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <cstring>
 
+#include "../base_effect_module.h"
+
 namespace bkshepherd {
 namespace vpd {
 
@@ -225,6 +227,39 @@ struct OutputLimiter {
         gain = 1.0f;
     }
 };
+
+// Momentary Freeze on the left (alternate) footswitch: Freeze on while the button is held, back to
+// its previous state on release. saved holds the state to restore.
+inline void FreezePressed(BaseEffectModule &fx, int freeze_param, bool &saved) {
+    saved = fx.GetParameterAsBool(freeze_param);
+    fx.SetParameterAsBool(freeze_param, true);
+}
+inline void FreezeReleased(BaseEffectModule &fx, int freeze_param, bool &saved) {
+    fx.SetParameterAsBool(freeze_param, saved);
+}
+
+// Square-wave blink at a beat rate, for the left LED (led_id 1) of an effect with a tempo-like
+// parameter (a time or a rate): SetBeat() with the beat period in seconds or SetHz() with the rate,
+// Step() once per sample or Advance(n) once per n samples, Value() high for the first half of each
+// beat (same convention as the old delay modules' tempo LED). A rate of 0 stops the blink (LED on).
+struct TempoBlink {
+    float phase = 0.0f, inc = 0.0f;
+    void SetBeat(float seconds, float sr) { inc = seconds > 1e-6f ? 1.0f / (seconds * sr) : 0.0f; }
+    void SetHz(float hz, float sr) { inc = hz > 0.0f ? hz / sr : 0.0f; }
+    void Advance(int samples) {
+        phase += inc * (float)samples;
+        if (phase >= 1.0f) phase -= floorf(phase);
+    }
+    void Step() { Advance(1); }
+    float Value() const { return (inc == 0.0f || phase < 0.5f) ? 1.0f : 0.0f; }
+    // The left LED: the framework's on/off brightness, blinking while the effect is on
+    float Led(float base) const { return base * Value(); }
+};
+
+// Inverse of the Exp parameter mapping (param 0..1 -> Hz): the param value for a frequency in Hz.
+inline float RateParamFromHz(float hz, float min_hz, float max_hz) {
+    return Clamp(logf(hz / min_hz) / logf(max_hz / min_hz), 0.0f, 1.0f);
+}
 
 } // namespace vpd
 } // namespace bkshepherd

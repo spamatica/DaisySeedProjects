@@ -15,7 +15,7 @@ namespace bkshepherd {
 // by a Moebius strip: two voices travel the strip's front and back laps, the stage fan opens with
 // Width, Feedback rings, Drive saturates with a contour shelf and fizz, an optional cut band runs
 // linked to the strip, a motion expander deepens the swells, and Tilt shades front/back. The stage
-// count (2..12) is a menu parameter; holding the second footswitch spins the strip up. Mono.
+// count (2..12) is a menu parameter; the left footswitch taps the tempo. Mono.
 // Single-instance only.
 class MobiusPhaserModule : public BaseEffectModule {
   public:
@@ -42,9 +42,8 @@ class MobiusPhaserModule : public BaseEffectModule {
     void ProcessMonoBlock(const float *in, float *outL, float *outR, size_t n) override;
     void ProcessStereoBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) override;
     void SetEnabled(bool isEnabled) override;
-    bool AlternateFootswitchForTempo() const override { return false; } // hold the second footswitch: spin up
-    void AlternateFootswitchPressed() override;
-    void AlternateFootswitchReleased() override;
+    void SetTempo(uint32_t bpm) override; // the left footswitch taps the tempo: one lap per beat
+    float GetBrightnessForLED(int led_id) const override; // the left LED blinks at the Rate
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
@@ -228,17 +227,18 @@ class MobiusPhaserModule : public BaseEffectModule {
     vpd::OutputLimiter m_limiter;
 
     // coefficients
-    float m_rateCoef = 0.01f, m_rampUpCoef = 0.01f, m_rampDownCoef = 0.01f, m_sideCoef = 0.01f, m_paramCoef = 0.01f,
+    float m_rateCoef = 0.01f, m_rampDownCoef = 0.01f, m_sideCoef = 0.01f, m_paramCoef = 0.01f,
           m_stageCoef = 0.01f, m_cutCoef = 0.01f, m_lowcutCoef = 0.01f;
     // block-rate smoothed params
     float m_span = 1.5f, m_width = 0.0f, m_fbTarget = 0.0f, m_mixK = 0.5f, m_driveK = 0.5f, m_bandTarget = 0.0f;
     int m_stageIndex = 1;
-    bool m_ramping = false, m_bandRunning = false;
+    bool m_bandRunning = false;
     // ramps
     vpd::Ramp m_boost, m_bandMix, m_fb, m_mixX, m_mixP, m_mixA, m_fizzAmt, m_makeup, m_tapW[kPairs];
     float m_tapTarget[kPairs] = {0};
     float m_xcLow = 0.0f;
     uint32_t m_ctrl = 0;
+    vpd::TempoBlink m_ledBlink; // the left LED
 };
 } // namespace bkshepherd
 #endif

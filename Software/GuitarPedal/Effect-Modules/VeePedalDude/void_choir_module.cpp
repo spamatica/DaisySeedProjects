@@ -1,7 +1,7 @@
 // Void Choir: port of VoidChoir by VeePedalDude (https://github.com/VeePedalDude/CompletedFX, MIT).
 // A 12-voice stepped-LFO chorus with a two-lane grain arpeggiator gated by PWM LFOs, a sub octave,
 // a tight low lane (Linkwitz-Riley split), feedback that can swell into self-oscillation, crush, and
-// a 6-step rotor arpeggiator while the second footswitch is held.
+// a 6-step rotor arpeggiator (the Rotor parameter). The left footswitch taps the tempo (Rate).
 #include "void_choir_module.h"
 #include <array>
 
@@ -165,9 +165,11 @@ void VoidChoirModule::ControlStep() {
     vpd::Fonepole(m_crushT, GetParameterAsBool(CRUSH) ? 1.0f : 0.0f, m_crushCoef);
     const bool swellOn = GetParameterAsBool(SWELL);
     m_swell = swellOn ? fminf(1.0f, m_swell + m_riseStep) : fmaxf(0.0f, m_swell - m_fallStep);
-    vpd::Fonepole(m_rotorOn, (GetParameterAsBool(ROTOR) || m_rotorHeld) ? 1.0f : 0.0f, m_rotorCoef);
+    vpd::Fonepole(m_rotorOn, GetParameterAsBool(ROTOR) ? 1.0f : 0.0f, m_rotorCoef);
 
     m_lfo.inc = RateTarget(m_rateK) / sr;
+    m_ledBlink.SetHz(RateTarget(m_rateK), sr);
+    m_ledBlink.Advance(kCtrlStep);
     vpd::Fonepole(m_rotorBaseMs, kRotorBaseMs[m_rotor.step] * m_rotorOn, m_rotorBaseCoef);
     m_baseR.To(fminf(kDelayMaxMs, fmaxf(kDelayMinMs, BaseTarget(m_baseK) + m_rotorBaseMs)) * m_samplesPerMs, kCtrlStep);
     m_depthR.To(m_depthK * kDepthMaxMs * m_samplesPerMs, kCtrlStep);
@@ -278,5 +280,11 @@ void VoidChoirModule::SetEnabled(bool isEnabled) {
     }
 }
 
-void VoidChoirModule::AlternateFootswitchPressed() { m_rotorHeld = true; }
-void VoidChoirModule::AlternateFootswitchReleased() { m_rotorHeld = false; }
+void VoidChoirModule::SetTempo(uint32_t bpm) { // the left footswitch taps the tempo: one LFO cycle per beat
+    SetParameterAsMagnitude(RATE, vpd::RateParamFromHz((float)bpm / 60.0f, kRateMinHz, kRateMaxHz));
+}
+
+float VoidChoirModule::GetBrightnessForLED(int led_id) const {
+    const float value = BaseEffectModule::GetBrightnessForLED(led_id);
+    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate
+}

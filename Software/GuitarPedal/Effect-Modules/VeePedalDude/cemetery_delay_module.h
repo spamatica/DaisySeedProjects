@@ -3,6 +3,7 @@
 #define CEMETERY_DELAY_MODULE_H
 
 #include "../base_effect_module.h"
+#include "vpd_common.h"
 #include <cstdint>
 #include <cstring>
 #include <cmath>
@@ -564,9 +565,10 @@ class CemeteryDelayModule : public BaseEffectModule {
     void ProcessStereoBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) override;
     void SetEnabled(bool isEnabled) override;
     float GetMaxTrailSeconds() const override { return 10.0f; }
-    bool AlternateFootswitchForTempo() const override { return false; } // the second footswitch is Freeze / Infinite
-    void AlternateFootswitchPressed() override;                          // tap: Freeze on/off
-    void AlternateFootswitchHeldFor1Second() override;                   // hold: Infinite on/off
+    bool AlternateFootswitchForTempo() const override { return false; } // the left footswitch is Freeze (while held)
+    void AlternateFootswitchPressed() override;                          // Freeze on while the left button is held
+    void AlternateFootswitchReleased() override;                         // Freeze back to its previous state
+    float GetBrightnessForLED(int led_id) const override;                // the left LED blinks at the Time tempo
 
     static constexpr int kCtrlStep = 16;     // samples between control updates
     static constexpr int kMainLen = 131072;  // main delay: 2.73 s at 48 kHz (Time max + crossfade room)
@@ -600,6 +602,8 @@ class CemeteryDelayModule : public BaseEffectModule {
     float m_dryG = 1.0f, m_wetG = 1.0f, m_repeats = 0.4f, m_busy = 0.0f, m_grainG = 0.0f, m_smear = 0.5f;
     float m_freezeAmt = 0.0f, m_infAmt = 0.0f, m_inG = 1.0f;
     uint32_t m_ctrl = 0;
+    bool m_freezeSaved = false;
+    vpd::TempoBlink m_ledBlink;
 };
 } // namespace bkshepherd
 #endif

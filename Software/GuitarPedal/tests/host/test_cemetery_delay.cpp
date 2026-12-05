@@ -1,8 +1,8 @@
 // Tests of the Cemetery Delay module (port of CompletedFX CemeteryDelay): the block path equals the
 // per-sample path bit for bit (mono and stereo, block sizes 48 and 37, settings changed while playing),
 // the output is finite and bounded for random settings, silence in gives silence out, the repeats land at
-// the delay time, Busy adds the cemetery's echo pattern, Freeze holds the loop, the alternate footswitch
-// toggles Freeze/Infinite, and switching the effect on again starts from silence (the lines are cleared).
+// the delay time, Busy adds the cemetery's echo pattern, Freeze holds the loop, Freeze is on while the
+// left footswitch is held, and switching the effect on again starts from silence (the lines are cleared).
 // Only one module is used at a time: the delay buffers are static.
 #include "VeePedalDude/cemetery_delay_module.h"
 #include <cmath>
@@ -239,11 +239,13 @@ int main() {
         auto m = make();
         check(!m->GetParameterAsBool(A::FREEZE) && !m->GetParameterAsBool(A::INFINITE), "Freeze/Infinite off by default");
         m->AlternateFootswitchPressed();
-        check(m->GetParameterAsBool(A::FREEZE) && !m->GetParameterAsBool(A::INFINITE), "alternate footswitch tap toggles Freeze");
+        check(m->GetParameterAsBool(A::FREEZE) && !m->GetParameterAsBool(A::INFINITE), "pressing the left button sets Freeze");
+        m->AlternateFootswitchReleased();
+        check(!m->GetParameterAsBool(A::FREEZE), "releasing the left button clears Freeze again (momentary)");
+        m->SetParameterAsBool(A::FREEZE, true);
         m->AlternateFootswitchPressed();
-        check(!m->GetParameterAsBool(A::FREEZE), "tapping again turns Freeze off");
-        m->AlternateFootswitchHeldFor1Second();
-        check(m->GetParameterAsBool(A::INFINITE) && !m->GetParameterAsBool(A::FREEZE), "holding the alternate footswitch toggles Infinite");
+        m->AlternateFootswitchReleased();
+        check(m->GetParameterAsBool(A::FREEZE), "a held Freeze from the menu is restored on release");
     }
     // --- switching on starts from silence ------------------------------------------------------
     {

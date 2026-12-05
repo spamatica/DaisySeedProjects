@@ -1,8 +1,8 @@
 // Phosphor: port of Phosphor by VeePedalDude (https://github.com/VeePedalDude/CompletedFX, MIT).
 // Waveform-picture flanger: an oscilloscope snapshot's peaks and dips become the comb's taps, tuned
 // to the note (anchoring), then the time base sweeps (zooms) them across the harmonics. Octave up and
-// down drawn from the same picture, with optional inverse swell and Roam; freeze on the second
-// footswitch.
+// down drawn from the same picture, with optional inverse swell and Roam; Freeze while the left
+// footswitch is held, and the left LED blinks at the Sweep rate.
 #include "phosphor_module.h"
 #include <array>
 
@@ -148,6 +148,8 @@ void PhosphorModule::ControlStep() {
     vpd::Fonepole(m_tapsK, GetParameterAsFloat(TAPS), m_paramCoef);
     vpd::Fonepole(m_fbK, GetParameterAsFloat(FEEDBACK), m_paramCoef);
     vpd::Fonepole(m_sweepK, GetParameterAsFloat(SWEEP), m_paramCoef);
+    m_ledBlink.SetHz(SweepOn(m_sweepK) ? SweepHz(m_sweepK) : 0.0f, GetSampleRate()); // Sweep off: LED steady
+    m_ledBlink.Advance(kCtrlStep);
     vpd::Fonepole(m_mixK, GetParameterAsFloat(MIX), m_paramCoef);
 
     // 1 a new picture every 1/Refresh seconds (none while frozen); a new note gets one right away
@@ -284,6 +286,11 @@ void PhosphorModule::SetEnabled(bool isEnabled) {
     }
 }
 
-void PhosphorModule::AlternateFootswitchPressed() {
-    SetParameterAsBool(FREEZE, !GetParameterAsBool(FREEZE));
+void PhosphorModule::AlternateFootswitchPressed() { vpd::FreezePressed(*this, FREEZE, m_freezeSaved); }
+
+void PhosphorModule::AlternateFootswitchReleased() { vpd::FreezeReleased(*this, FREEZE, m_freezeSaved); }
+
+float PhosphorModule::GetBrightnessForLED(int led_id) const {
+    const float value = BaseEffectModule::GetBrightnessForLED(led_id);
+    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Sweep
 }

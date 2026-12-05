@@ -3,7 +3,7 @@
 // (SCSP) DSP emulator: eight compiled DSP microprograms (generated from dsp/*.scsp, kept verbatim
 // below) run one step per sample on the emulated chip; two engine copies crossfade on a program or
 // size change. The sketch's Terrarium knob/switch reads are replaced by the module's parameters,
-// its footswitch logic by the alternate-footswitch hooks (tap = next program, hold = Freeze), and
+// its footswitch logic by the alternate-footswitch hooks (Freeze while the left footswitch is held), and
 // the pedal framework takes care of bypass. Control updates run every kCtrlStep samples keyed on a
 // sample counter, so the block and per-sample paths stay identical. The two sound RAM rings
 // (2 x 64 K words) live in SDRAM; single-instance only.
@@ -2611,9 +2611,6 @@ void SaturnVerbModule::SetEnabled(bool isEnabled) {
     if (isEnabled && !wasEnabled && !IsTrailing()) ResetDsp(GetSampleRate());
 }
 
-void SaturnVerbModule::AlternateFootswitchPressed() { // the Terrarium's program scroll switch
-    const int p = GetParameterAsBinnedValue(PROGRAM);
-    SetParameterAsBinnedValue(PROGRAM, p >= 8 ? 1 : p + 1);
-}
+void SaturnVerbModule::AlternateFootswitchPressed() { vpd::FreezePressed(*this, FREEZE, m_freezeSaved); }
 
-void SaturnVerbModule::AlternateFootswitchHeldFor1Second() { SetParameterAsBool(FREEZE, !GetParameterAsBool(FREEZE)); }
+void SaturnVerbModule::AlternateFootswitchReleased() { vpd::FreezeReleased(*this, FREEZE, m_freezeSaved); }

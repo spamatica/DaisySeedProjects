@@ -140,6 +140,8 @@ void KnotPhaserModule::ControlStep() {
 
     vpd::Fonepole(m_knot.speed, frozen ? 0.0f : RateTarget(GetParameterAsFloat(RATE)), frozen ? m_freezeCoef : m_rateCoef);
     m_knot.SetSpeedStep(GetSampleRate());
+    m_ledBlink.SetHz(RateTarget(GetParameterAsFloat(RATE)), GetSampleRate());
+    m_ledBlink.Advance(kCtrlStep);
 
     const float height = m_knot.Height(), rim = m_knot.Rim(), ring = m_knot.Ring();
     const float spread_oct = fmaxf(0.0f, m_spread * kSpreadMaxOct * (1.0f + kRingSpread * ring));
@@ -234,6 +236,11 @@ void KnotPhaserModule::SetEnabled(bool isEnabled) {
     }
 }
 
-void KnotPhaserModule::AlternateFootswitchPressed() {
-    SetParameterAsBool(FREEZE, !GetParameterAsBool(FREEZE));
+void KnotPhaserModule::AlternateFootswitchPressed() { vpd::FreezePressed(*this, FREEZE, m_freezeSaved); }
+
+void KnotPhaserModule::AlternateFootswitchReleased() { vpd::FreezeReleased(*this, FREEZE, m_freezeSaved); }
+
+float KnotPhaserModule::GetBrightnessForLED(int led_id) const {
+    const float value = BaseEffectModule::GetBrightnessForLED(led_id);
+    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate
 }

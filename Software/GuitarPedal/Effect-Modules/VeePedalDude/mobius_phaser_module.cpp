@@ -1,7 +1,7 @@
 // Mobius Phaser: port of MobiusPhaser by VeePedalDude (https://github.com/VeePedalDude/CompletedFX,
 // MIT). A barber-pole phaser steered by a Moebius strip: two voices travel the front and back laps of
 // the strip (stage count 2..12 on a menu parameter), with drive, a linked cut band, a motion expander
-// and a front/back tilt. Hold the second footswitch to spin the strip up, let go to wind down.
+// and a front/back tilt. The left footswitch taps the tempo (one lap per beat); its LED blinks at Rate.
 #include "mobius_phaser_module.h"
 #include <array>
 
@@ -14,7 +14,7 @@ constexpr float kGateThresholdDb = -60.0f, kGateRatio = 2.0f, kGateRangeDb = 18.
 constexpr float kGateDetectMs = 30.0f, kGateOpenMs = 1.0f, kGateCloseMs = 150.0f;
 constexpr float kDriveBoostDb = 6.0f;
 constexpr float kLapRateMinHz = 0.03f, kLapRateMaxHz = 5.0f, kRateGlideMs = 300.0f;
-constexpr float kRampFastHz = 8.0f, kRampUpMs = 1200.0f, kRampDownMs = 2500.0f;
+constexpr float kRampFastHz = 8.0f, kRampDownMs = 2500.0f;
 constexpr float kGravity = 0.3f, kFling = 0.8f;
 constexpr float kSweepCenterHz = 650.0f, kSpanMinOct = 1.5f, kSpanMaxOct = 6.0f;
 constexpr float kWidthMaxOct = 1.5f, kSideFadeMs = 40.0f;
@@ -102,7 +102,6 @@ void MobiusPhaserModule::Init(float sample_rate) {
     BaseEffectModule::Init(sample_rate);
     const float ctrlRate = sample_rate / (float)kCtrlStep;
     m_rateCoef = vpd::CoefFromMs(kRateGlideMs, ctrlRate);
-    m_rampUpCoef = vpd::CoefFromMs(kRampUpMs, ctrlRate);
     m_rampDownCoef = vpd::CoefFromMs(kRampDownMs, ctrlRate);
     m_sideCoef = vpd::CoefFromMs(kSideFadeMs, ctrlRate);
     m_paramCoef = vpd::CoefFromMs(kParamGlideMs, ctrlRate);
@@ -153,9 +152,10 @@ void MobiusPhaserModule::ControlStep() {
     const float sr = GetSampleRate();
     m_motion.Update(kCtrlStep);
     const float dir = GetParameterAsBool(FALL) ? -1.0f : 1.0f;
-    const float knob_rate = RateTarget(GetParameterAsFloat(RATE));
-    const float rate_target = m_ramping ? fmaxf(kRampFastHz, knob_rate) : knob_rate;
-    const float coef = m_ramping ? m_rampUpCoef : (fabsf(m_travel.speed) > rate_target * 1.05f ? m_rampDownCoef : m_rateCoef);
+    const float rate_target = RateTarget(GetParameterAsFloat(RATE));
+    const float coef = fabsf(m_travel.speed) > rate_target * 1.05f ? m_rampDownCoef : m_rateCoef;
+    m_ledBlink.SetHz(rate_target, sr);
+    m_ledBlink.Advance(kCtrlStep);
     vpd::Fonepole(m_span, SpanTarget(GetParameterAsFloat(SPAN)), m_paramCoef);
     vpd::Fonepole(m_width, WidthTarget(GetParameterAsFloat(WIDTH)), m_paramCoef);
     vpd::Fonepole(m_fbTarget, FeedbackTarget(GetParameterAsFloat(FEEDBACK)), m_paramCoef);
@@ -291,5 +291,11 @@ void MobiusPhaserModule::SetEnabled(bool isEnabled) {
     }
 }
 
-void MobiusPhaserModule::AlternateFootswitchPressed() { m_ramping = true; }
-void MobiusPhaserModule::AlternateFootswitchReleased() { m_ramping = false; }
+void MobiusPhaserModule::SetTempo(uint32_t bpm) { // one lap per beat
+    SetParameterAsMagnitude(RATE, vpd::RateParamFromHz((float)bpm / 60.0f, kLapRateMinHz, kLapRateMaxHz));
+}
+
+float MobiusPhaserModule::GetBrightnessForLED(int led_id) const {
+    const float value = BaseEffectModule::GetBrightnessForLED(led_id);
+    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate
+}

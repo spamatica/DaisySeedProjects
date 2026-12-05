@@ -1,6 +1,7 @@
 // Jetstream: port of Jetstream by VeePedalDude (https://github.com/VeePedalDude/CompletedFX, MIT).
 // A classic flanger with every control put to work: Manual, Width, Rate, Regen, Color and Mix, plus
-// negative regen, through-zero, envelope sweep, seven sweep shapes and tap tempo with freeze.
+// negative regen, through-zero, envelope sweep, seven sweep shapes and freeze
+// (Freeze while the left footswitch is held; the left LED blinks at the sweep rate).
 #include "jetstream_module.h"
 #include <array>
 
@@ -147,6 +148,10 @@ void JetstreamModule::SetTempo(uint32_t bpm) {
     m_rateAtTap = GetParameterAsFloat(RATE);
 }
 
+void JetstreamModule::AlternateFootswitchPressed() { vpd::FreezePressed(*this, FREEZE, m_freezeSaved); }
+
+void JetstreamModule::AlternateFootswitchReleased() { vpd::FreezeReleased(*this, FREEZE, m_freezeSaved); }
+
 void JetstreamModule::ControlStep() {
     const float sr = GetSampleRate();
     vpd::Fonepole(m_manualK, GetParameterAsFloat(MANUAL), m_paramCoef);
@@ -168,6 +173,8 @@ void JetstreamModule::ControlStep() {
     const float bend_per_hz = centre_ms * 0.001f * exp2f(0.5f * width_oct) * 0.6931f * width_oct * m_lfo.Steepness();
     const float rate_hz = fminf(m_tapActive ? m_tapHz : RateHz(m_rateK), kSweepMaxBend / fmaxf(bend_per_hz, 1e-6f));
     m_lfoInc = frozen ? 0.0f : rate_hz / sr;
+    m_ledBlink.SetHz(rate_hz, sr);
+    m_ledBlink.Advance(kCtrlStep);
     m_roundC = frozen ? 0.0f : vpd::OnePoleCoef(kCornerRound * rate_hz, sr);
     m_envelope.SetRelease(ReleaseMs(m_rateK), sr);
     m_envPosR.To(m_envelope.Position(), kCtrlStep);
@@ -260,4 +267,9 @@ void JetstreamModule::SetEnabled(bool isEnabled) {
         m_bassClean = 0.0f;
         m_ctrl = 0;
     }
+}
+
+float JetstreamModule::GetBrightnessForLED(int led_id) const {
+    const float value = BaseEffectModule::GetBrightnessForLED(led_id);
+    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate (or the tapped tempo)
 }

@@ -5,8 +5,8 @@
 // index. In the sketch the tracker analysis runs in loop(); here it runs in the audio path spread one
 // stage per 16-sample control step (window, eleven FFT butterfly stages, peak pick, voice hand-out),
 // keyed on a sample counter, so no call runs long and the block and per-sample paths stay identical.
-// The pedal's framework takes care of bypass; FS2 tap steps the patch (the Terrarium's SW4), hold
-// toggles the arp (SW6 tap).
+// The pedal's framework takes care of bypass; the left footswitch taps the tempo (Rate) and the left
+// LED blinks at it.
 #include "guitar_fm_module.h"
 #include "vpd_common.h"
 #include "daisysp.h"
@@ -1007,6 +1007,8 @@ void GuitarFmModule::ControlStep() {
     vpd::Fonepole(d.depth_sm, GetParameterAsFloat(DEPTH), d.cKnobSm);
     vpd::Fonepole(d.touch_sm, GetParameterAsFloat(TOUCH), d.cKnobSm);
     vpd::Fonepole(d.rate_sm, GetParameterAsFloat(RATE), d.cKnobSm);
+    m_ledBlink.SetHz(RateMap(d.rate_sm, kRateLfoMin, kRateLfoMax), sr);
+    m_ledBlink.Advance(Impl::kCtrlStep);
     vpd::Fonepole(d.contour_sm, GetParameterAsFloat(CONTOUR), d.cKnobSm);
     d.vibratoOn = GetParameterAsBool(VIBRATO);
     d.delayOn = GetParameterAsBool(DELAY);
@@ -1296,9 +1298,13 @@ void GuitarFmModule::SetEnabled(bool isEnabled) {
     }
 }
 
-void GuitarFmModule::AlternateFootswitchPressed() { // the Terrarium's patch-advance switch
-    const int p = GetParameterAsBinnedValue(PATCH);
-    SetParameterAsBinnedValue(PATCH, p >= kNumPatches ? 1 : p + 1);
+// The left footswitch taps the tempo: one cycle of the LFO lane per beat (the vibrato and arp lanes
+// follow the same Rate knob in their own ranges).
+void GuitarFmModule::SetTempo(uint32_t bpm) {
+    SetParameterAsMagnitude(RATE, vpd::RateParamFromHz((float)bpm / 60.0f, kRateLfoMin, kRateLfoMax));
 }
 
-void GuitarFmModule::AlternateFootswitchHeldFor1Second() { SetParameterAsBool(ARP, !GetParameterAsBool(ARP)); }
+float GuitarFmModule::GetBrightnessForLED(int led_id) const {
+    const float value = BaseEffectModule::GetBrightnessForLED(led_id);
+    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate (LFO range)
+}
