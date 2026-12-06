@@ -168,8 +168,12 @@ void VoidChoirModule::ControlStep() {
     vpd::Fonepole(m_rotorOn, GetParameterAsBool(ROTOR) ? 1.0f : 0.0f, m_rotorCoef);
 
     m_lfo.inc = RateTarget(m_rateK) / sr;
-    m_ledBlink.SetHz(RateTarget(m_rateK), sr);
-    m_ledBlink.Advance(kCtrlStep);
+    // duty and crush from the smoothed Duty/Drive, as in the sketch (and at the control step, so the
+    // block and per-sample paths agree when they change)
+    m_dutyA = DutyTarget(m_dutyK);
+    m_dutyB = fminf(kDutyMax, fmaxf(kDutyMin, 1.0f - m_dutyA));
+    m_crushHold = 1 + (int)((float)(kCrushHoldMax - 1) * m_driveK + 0.5f);
+    m_crushStep = 2.0f / powf(2.0f, kCrushBitsLight - (kCrushBitsLight - kCrushBitsHeavy) * m_driveK);
     vpd::Fonepole(m_rotorBaseMs, kRotorBaseMs[m_rotor.step] * m_rotorOn, m_rotorBaseCoef);
     m_baseR.To(fminf(kDelayMaxMs, fmaxf(kDelayMinMs, BaseTarget(m_baseK) + m_rotorBaseMs)) * m_samplesPerMs, kCtrlStep);
     m_depthR.To(m_depthK * kDepthMaxMs * m_samplesPerMs, kCtrlStep);
@@ -185,10 +189,6 @@ void VoidChoirModule::ControlStep() {
 }
 
 void VoidChoirModule::ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) {
-    const float duty_a = DutyTarget(GetParameterAsFloat(DUTY));
-    const float duty_b = fminf(kDutyMax, fmaxf(kDutyMin, 1.0f - duty_a));
-    const int hold = 1 + (int)((float)(kCrushHoldMax - 1) * GetParameterAsFloat(DRIVE) + 0.5f);
-    const float step = 2.0f / powf(2.0f, kCrushBitsLight - (kCrushBitsLight - kCrushBitsHeavy) * GetParameterAsFloat(DRIVE));
     for (size_t i = 0; i < n; i++) {
         if ((m_ctrl & (kCtrlStep - 1)) == 0) ControlStep();
         m_ctrl++;
@@ -204,17 +204,17 @@ void VoidChoirModule::ProcessBlock(const float *inL, const float *inR, float *ou
         m_grainBuf.Write(high);
         const float speed_a = vpd::Lerp(kLaneASpeed, kRotorLaneA[m_rotor.step], m_rotorOn);
         const float speed_b = vpd::Lerp(kLaneBSpeed, kRotorLaneB[m_rotor.step], m_rotorOn);
-        const float gate_a = vpd::Lerp(Square(m_lfo.pwm_a, duty_a), Square(m_rotor.phase, duty_a), m_linkA);
-        const float gate_b = vpd::Lerp(Square(m_lfo.pwm_b, duty_b), Square(m_rotor.phase, duty_b), m_linkB);
+        const float gate_a = vpd::Lerp(Square(m_lfo.pwm_a, m_dutyA), Square(m_rotor.phase, m_dutyA), m_linkA);
+        const float gate_b = vpd::Lerp(Square(m_lfo.pwm_b, m_dutyB), Square(m_rotor.phase, m_dutyB), m_linkB);
         const float grains = m_laneA.Process(m_grainBuf, speed_a, gate_a, m_gateCoef) +
                              m_laneB.Process(m_grainBuf, speed_b, gate_b, m_gateCoef);
         m_mainBuf.Write(high);
         m_pwmBuf.Write(high + kGrainMix * grains);
         const float drift = kDriftMs * m_samplesPerMs * SteppedTri(m_lfo.drift, kTriStepsDrift);
         float c = m_choir.Process(m_mainBuf, m_pwmBuf, m_lfo, m_rotor.phase, m_baseR.Next() + drift, m_depthR.Next(),
-                                  duty_a, duty_b, m_linkA, m_linkB, kDelayMinMs * m_samplesPerMs, kDelayMaxMs * m_samplesPerMs,
+                                  m_dutyA, m_dutyB, m_linkA, m_linkB, kDelayMinMs * m_samplesPerMs, kDelayMaxMs * m_samplesPerMs,
                                   kDutyMin, kDutyMax);
-        c = m_crush.Process(c, hold, step, m_crushAmt.Next());
+        c = m_crush.Process(c, m_crushHold, m_crushStep, m_crushAmt.Next());
         const float sway = 1.0f + kMudSway * SteppedTri(m_lfo.drift, kTriStepsDrift);
         const float mud_lp = fminf(0.5f, m_mudHiC * sway), mud_hp = fminf(0.5f, m_mudLoC * sway);
         c = m_character.Process(c, mud_lp, mud_hp);
@@ -286,5 +286,6 @@ void VoidChoirModule::SetTempo(uint32_t bpm) { // the left footswitch taps the t
 
 float VoidChoirModule::GetBrightnessForLED(int led_id) const {
     const float value = BaseEffectModule::GetBrightnessForLED(led_id);
-    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate
+    // the left LED follows the main LFO as a triangle (one swell per cycle, once per beat after a tap)
+    return led_id == 1 ? vpd::SweepLed(value, 1.0f - fabsf(2.0f * m_lfo.tri - 1.0f)) : value;
 }

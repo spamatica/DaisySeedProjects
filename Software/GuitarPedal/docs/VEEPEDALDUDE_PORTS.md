@@ -75,16 +75,22 @@ Follow these when touching or adding a port:
   start at 30 per effect — CC mapping is per *active* effect (`GetMappedParameterIDForMidiCC`), so
   ports reuse 30+ freely. Binned values are stored 0-based; `GetParameterAsBinnedValue` returns
   1..count, `SetParameterAsBinnedValue` takes 1..count.
-- **Left footswitch (FS2, the alternate footswitch), uniform rule**: an effect with a Freeze parameter
-  sets Freeze while the button is held (`vpd::FreezePressed`/`FreezeReleased` on Pressed/Released,
-  `AlternateFootswitchForTempo() = false`); an effect without one leaves the framework default, so FS2
-  taps the tempo and `SetTempo` maps it to Rate (`vpd::RateParamFromHz`). Sepulcher has neither (Sim
-  Rate is a speed factor), so it keeps its slingshot while held. The framework handles FS1 bypass and
+- **Left footswitch (FS2, the alternate footswitch)**: the modulation effects keep the framework
+  default, so FS2 taps the tempo and `SetTempo` maps it to their rate (`vpd::RateParamFromHz`; Phosphor:
+  Sweep; Jetstream: its own tap-tempo override from the sketch). Their Freeze, where they have one, is a
+  menu parameter only: it holds the modulation where it is, which is too subtle for a momentary button.
+  The delay and reverbs with a Freeze parameter (Cemetery Dly, CemeteryVrb, Saturn Verb) set Freeze while
+  the button is held (`vpd::FreezePressed`/`FreezeReleased` on Pressed/Released,
+  `AlternateFootswitchForTempo() = false`). Sepulcher has neither (Sim Rate is a speed factor), so it
+  keeps its slingshot while held. The framework handles FS1 bypass and
   sends Released to the effect that got Pressed, even if it was bypassed or changed meanwhile.
-- **Left LED (led_id 1)**: an effect with a time or rate parameter blinks it at that tempo
-  (`vpd::TempoBlink`: `SetHz`/`SetBeat` + `Advance(kCtrlStep)` in `ControlStep`, `Led()` in
-  `GetBrightnessForLED`). Phosphor blinks at Sweep (steady with Sweep off); Saturn Mod at the LFO, the
-  rotary's horn, steady for the ring mod; Guitar FM at its LFO lane. Covered by
+- **Left LED (led_id 1)**: on the modulation effects its brightness follows the modulation,
+  `vpd::SweepLed(base, pos)` = 20%..full as on Phaser/Multi Phaser (a blink at an LFO rate is too slow
+  to read): Knot Phaser the bead's height, Jetstream the sweep position, Mobius one swell per lap, Void
+  Choir the main LFO as a triangle, Phosphor the Sweep (steady with Sweep off), Dying Light the swarm's
+  average position (pulses when synced), Guitar FM the LFO lane, Saturn Mod the LFO output / the
+  rotary's horn (steady for the ring mod). Cemetery Dly, the one with a real tempo (Time), blinks
+  (`vpd::TempoBlink`). Covered by
   `tests/host/test_vee_footswitch.cpp`.
 - **Memory**: big buffers are `float DSY_SDRAM_BSS s_x[N];` file statics (vee_cemetery_delay 2×131072,
   vee_cemetery_verb lines ~1.5 MB + histories, saturn pair 2×65536 uint16 rings, vee_guitar_fm delay 24000).
@@ -100,18 +106,53 @@ Follow these when touching or adding a port:
 
 | Effect (menu name) | id | Params (knobs 1–6 first) | FS2 | Left LED | Special implementation notes |
 |---|---|---|---|---|---|
-| Cemetery Dly | `vee_cemetery_delay` | Mix, Time, Repeats, Busy, Grain, Smear + Grain On, Pitch(6), Routing(4), Ouija, Freeze, Infinite | Freeze (while held) | Time | own `cemetery::` DSP namespace (committed first, not refactored onto vpd_common) |
-| Knot Phaser | `vee_knot_phaser` | Rate, Depth, Spread, Drive, Res, Level + Crush, Stutter, Oct Up, Oct Down, Freeze | Freeze (while held) | Rate | torus-knot LFO |
-| Jetstream | `vee_jetstream` | Manual, Width, Rate, Regen, Color, Mix + Negative, ThruZero, Envelope, Shape, Freeze | Freeze (while held) | Rate / tempo | uses `daisysp::DelayLine` + `ReadHermite` |
-| Mobius Phaser | `vee_mobius_phaser` | Rate, Span, Width, Feedback, Mix, Drive + Mobius, Cut, Fall, Stages | tap tempo | Rate | |
-| Void Choir | `vee_void_choir` | Base, Depth, Mix, Rate, Drive, Duty + Crush, Sub, Link A/B, Rotor, Swell | tap tempo | Rate | 12 stepped-LFO voices |
-| Phosphor | `vee_phosphor` | Window, Refresh, Taps, Feedback, Sweep, Mix + Oct Up/Down, Inverse, Roam, Freeze | Freeze (while held) | Sweep | scope-snapshot comb taps |
+| Cemetery Dly | `vee_cemetery_delay` | Mix, Time, Repeats, Busy, Grain, Smear + Grain On, Pitch(6), Routing(4), Ouija, Freeze, Infinite | Freeze (while held) | blinks at Time | own `cemetery::` DSP namespace (committed first, not refactored onto vpd_common) |
+| Knot Phaser | `vee_knot_phaser` | Rate, Depth, Spread, Drive, Res, Level + Crush, Stutter, Oct Up, Oct Down, Freeze | tap tempo | sweep (bead height) | torus-knot LFO |
+| Jetstream | `vee_jetstream` | Manual, Width, Rate, Regen, Color, Mix + Negative, ThruZero, Envelope, Shape, Freeze | tap tempo | sweep position | uses `daisysp::DelayLine` + `ReadHermite` |
+| Mobius Phaser | `vee_mobius_phaser` | Rate, Span, Width, Feedback, Mix, Drive + Mobius, Cut, Fall, Stages | tap tempo | swell per lap | |
+| Void Choir | `vee_void_choir` | Base, Depth, Mix, Rate, Drive, Duty + Crush, Sub, Link A/B, Rotor, Swell | tap tempo | LFO (triangle) | 12 stepped-LFO voices |
+| Phosphor | `vee_phosphor` | Window, Refresh, Taps, Feedback, Sweep, Mix + Oct Up/Down, Inverse, Roam, Freeze | tap tempo (Sweep) | Sweep | scope-snapshot comb taps |
 | Sepulcher | `vee_sepulcher` | Gravity, Sim Rate, Wet, Shimmer, Feedback, Eccentric + Collision, Well, Reverse, Chaos Lock, Preset(3) | slingshot (while held) | on/off | pimpl; SDRAM shimmer halo 32768 |
-| Dying Light | `vee_dying_light` | Rate, Coupling, Spread, Manual, Resonance, Depth + Phase, Wide, Flash, Pitch Lock, Freeze | Freeze (while held) | Rate | pimpl; own 1024-pt real FFT spread over 48-sample steps (4 stages) keyed on the sample counter; 16 Kuramoto/Flash fireflies |
-| CemeteryVrb | `vee_cemetery_verb` | Mix, Decay, Size, Tone, Early, Predelay + Cloud, Shimmer, Ouija, Pitch(6), Freeze, Infinite | Freeze (while held) | on/off | pimpl; 128 IR taps per sample, 3×8-line FDNs in SDRAM, chunked clear on enable |
-| Guitar FM | `vee_guitar_fm` | Depth, Guitar, Touch, Rate, Contour, Synth + Vibrato, Delay, Clean, Patch(6), LFO Depth, Arp, Harmony | tap tempo (LFO range) | Rate (LFO) | pimpl; the sketch's `loop()` FFT tracker is spread one stage per control step (window → 11 FFT stages → peaks → voice hand-out); `daisysp::Svf` guitar lane; SDRAM slap delay |
-| Saturn Mod | `vee_saturn_mod` | Rate, Depth, Feedback, Drive, Tone, Mix + Program(9), LoFi, Wave(7), Dynamic | tap tempo | Rate | SCSP emulator + 9 compiled microprograms copied verbatim; 2 engine copies crossfade; rings in SDRAM; `millis()`-based layout settle replaced by a sample counter |
+| Dying Light | `vee_dying_light` | Rate, Coupling, Spread, Manual, Resonance, Depth + Phase, Wide, Flash, Pitch Lock, Freeze | tap tempo | swarm position | pimpl; own 1024-pt real FFT spread over 48-sample steps (4 stages) keyed on the sample counter; 16 Kuramoto/Flash fireflies |
+| CemeteryVrb | `vee_cemetery_verb` | Mix, Decay, Size, Tone, Early, Predelay + Cloud, Shimmer, Ouija, Pitch(6), Freeze, Infinite | Freeze (while held) | on/off | pimpl; 103 IR taps (gain ≥ 0.35) read from a 256 KB SDRAM history **tap by tap per 16-sample chunk** (per sample, the scattered reads thrashed the 16 KB data cache and overloaded the pedal; the sketch keeps this history in internal RAM and also works per block), precomputed tap positions once Size/Predelay settle, 3×8-line FDNs in SDRAM, chunked clear on enable |
+| Guitar FM | `vee_guitar_fm` | Depth, Guitar, Touch, Rate, Contour, Synth + Vibrato, Delay, Clean, Patch(6), LFO Depth, Arp, Harmony | tap tempo (LFO range) | LFO lane | pimpl; the sketch's `loop()` FFT tracker is spread one stage per control step (window → 11 FFT stages → peaks → voice hand-out); `daisysp::Svf` guitar lane; SDRAM slap delay |
+| Saturn Mod | `vee_saturn_mod` | Rate, Depth, Feedback, Drive, Tone, Mix + Program(9), LoFi, Wave(7), Dynamic | tap tempo | LFO / horn | SCSP emulator + 9 compiled microprograms copied verbatim; 2 engine copies crossfade; rings in SDRAM; `millis()`-based layout settle replaced by a sample counter |
 | Saturn Verb | `vee_saturn_verb` | Mix, Decay, Size, Drive, Predelay, Mod + Program(8), LoFi, Duck, Feedback, Freeze, Infinite | Freeze (while held) | on/off | same SCSP core, 8 reverb/echo programs; `daisysp::DelayLine` pre-delay in SDRAM; Engine::Start clears both rings |
+
+## Review against upstream (2026-12-06)
+
+All twelve ports were compared line by line with CompletedFX at 4021997 (the version ported). Verbatim:
+both Saturn effects' compiled microprograms and SCSP core, Dying Light's FFT and swarm, Guitar FM's patches
+and tracker, every tweak constant (one CemeteryVerb tap gain was mistyped, fixed). Fixed after the review:
+
+- CemeteryVerb: Size/Predelay glides stalled short of their targets (float one-pole), which kept the Ouija
+  board frozen and the early-tap fast path off for good: `vpd::GlideTo` lands them. Switching on starts
+  Size/Predelay/modulation at the current settings; the clear passes the dry part through Mix and the limiter.
+- Guitar FM: the guitar lane lost the sketch's 0.45 (it sits inside `Shape()`, a pass-through at
+  GTR_HARM 0): 6.9 dB too hot. Also the patch is read after each control step, Harmony turns the arp off,
+  Contour/Rate readouts match the sound.
+- Sepulcher: `settle` was held at 1 while the slingshot was held, fighting the kick (the sketch sets it on
+  release). Each comb band has its own grit noise. The halo buffer is cleared in chunks on switch-on.
+- Saturn Mod: `carrier.Init()` on switch-on (and on a LO-FI change, inherited from the sketch) left the
+  ring-mod carrier a sine and the wobble at 100 Hz: `InitOscillators()` re-applies them.
+- Saturn Mod / Saturn Verb: the structs' `Init()` sets coefficients only, so state carried over between
+  switch-ons; they are reset to fresh objects first. Saturn Verb: Infinite wins over Freeze, as in the sketch.
+- Dying Light: `stageCount & (48 - 1)` is no 48-sample divider (two heavy stages in some blocks): a counter.
+  Drive follows the smoothed Depth; the pitch tracker runs once per 48 samples.
+- Void Choir: duty and crush from the smoothed Duty/Drive at the control step.
+- Mobius Phaser: the Cut band decision is taken after each control step (block == per-sample again); the
+  strip starts at the stored Rate. Knot Phaser: the knot advances once per control step (per-sample float
+  steps made slow sweeps uneven); it starts at the stored Rate.
+- Cemetery Delay: the write heads restart at 0 behind the chunked clear, so playing right after switching
+  on keeps its attack.
+
+Known differences left as they are: Saturn Verb's Predelay/Decay readouts show reverb values on the echo
+and Swell programs (a display function has no access to the program); Sepulcher cannot restart the current
+preset (the sketch's FS1 tap did); Guitar FM notes start ~4 ms later (staged tracker); the shared
+`vpd::SoftGate` opens instantly where the CemeteryVerb/Mobius sketches open over 1 ms; Saturn Mod's
+coefficient glide is ~7% faster (rounding at the 16-sample step); Cemetery Delay's Time has no 0.01
+hysteresis (not heard as a problem). `tests/host/test_vee_equivalence.cpp` checks block vs per-sample with
+parameters moved for every port but the two Cemetery ones (they have their own tests).
 
 ## Build, test, verify
 

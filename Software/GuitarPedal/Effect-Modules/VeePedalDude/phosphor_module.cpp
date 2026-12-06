@@ -1,8 +1,8 @@
 // Phosphor: port of Phosphor by VeePedalDude (https://github.com/VeePedalDude/CompletedFX, MIT).
 // Waveform-picture flanger: an oscilloscope snapshot's peaks and dips become the comb's taps, tuned
 // to the note (anchoring), then the time base sweeps (zooms) them across the harmonics. Octave up and
-// down drawn from the same picture, with optional inverse swell and Roam; Freeze while the left
-// footswitch is held, and the left LED blinks at the Sweep rate.
+// down drawn from the same picture, with optional inverse swell and Roam; the left footswitch
+// taps the tempo into Sweep, and the left LED follows the Sweep.
 #include "phosphor_module.h"
 #include <array>
 
@@ -148,8 +148,6 @@ void PhosphorModule::ControlStep() {
     vpd::Fonepole(m_tapsK, GetParameterAsFloat(TAPS), m_paramCoef);
     vpd::Fonepole(m_fbK, GetParameterAsFloat(FEEDBACK), m_paramCoef);
     vpd::Fonepole(m_sweepK, GetParameterAsFloat(SWEEP), m_paramCoef);
-    m_ledBlink.SetHz(SweepOn(m_sweepK) ? SweepHz(m_sweepK) : 0.0f, GetSampleRate()); // Sweep off: LED steady
-    m_ledBlink.Advance(kCtrlStep);
     vpd::Fonepole(m_mixK, GetParameterAsFloat(MIX), m_paramCoef);
 
     // 1 a new picture every 1/Refresh seconds (none while frozen); a new note gets one right away
@@ -286,11 +284,14 @@ void PhosphorModule::SetEnabled(bool isEnabled) {
     }
 }
 
-void PhosphorModule::AlternateFootswitchPressed() { vpd::FreezePressed(*this, FREEZE, m_freezeSaved); }
-
-void PhosphorModule::AlternateFootswitchReleased() { vpd::FreezeReleased(*this, FREEZE, m_freezeSaved); }
+void PhosphorModule::SetTempo(uint32_t bpm) { // one Sweep cycle per beat, 3..120 BPM (Freeze stays a menu parameter)
+    const float k = vpd::RateParamFromHz((float)bpm / 60.0f, kSweepMinHz, kSweepMaxHz); // 0..1 over the Sweep range
+    SetParameterAsMagnitude(SWEEP, kSweepOffKnob + (1.0f - kSweepOffKnob) * k);          // past the "off" stretch
+}
 
 float PhosphorModule::GetBrightnessForLED(int led_id) const {
     const float value = BaseEffectModule::GetBrightnessForLED(led_id);
-    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Sweep
+    if (led_id != 1) return value;
+    // the left LED follows the Sweep (the time base zooming in and out); steady with Sweep off
+    return SweepOn(m_sweepK) ? vpd::SweepLed(value, 0.5f - 0.5f * cosf(vpd::kTwoPi * m_sweepPhase)) : value;
 }

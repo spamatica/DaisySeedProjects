@@ -621,6 +621,7 @@ struct DyingLightModule::Impl {
     float widthOct = kWidthNarrowOct, phaseMix = 0.0f, flashMix = 0.0f, centreMs = 1.0f, centreHz = kPhaseCentreHz;
     bool framePlaying = false;
     uint32_t ctrl = 0, stageCount = 0;
+    int pitchDiv = 0; // pitch.Update every third control step
 };
 
 static const auto s_metaData = [] {
@@ -645,7 +646,7 @@ static const auto s_metaData = [] {
     params[DyingLightModule::RESONANCE] = {
         name : "Resonance", valueType : ParameterValueType::Float, valueBinCount : 0,
         defaultValue : {.float_value = 0.0f}, knobMapping : 4, midiCCMapping : 112,
-        unit : " x", decimals : 1, displayFn : [](float v) { return 1.0f + (kResonanceMax - 1.0f) * v * v * v; }};
+        unit : " x", decimals : 2, displayFn : [](float v) { return Order(v); }}; // 2 decimals: the cubed curve starts very flat
     params[DyingLightModule::DEPTH] = {
         name : "Depth", valueType : ParameterValueType::Float, valueBinCount : 0,
         defaultValue : {.float_value = 0.5f}, knobMapping : 5, midiCCMapping : 113,
@@ -717,8 +718,6 @@ void DyingLightModule::Init(float sample_rate) {
 void DyingLightModule::ControlStep() {
     Impl &d = *m;
     vpd::Fonepole(d.rateK, GetParameterAsFloat(RATE), d.paramCoef);
-    m_ledBlink.SetHz(RateHz(d.rateK), GetSampleRate());
-    m_ledBlink.Advance(Impl::kCtrlStep);
     vpd::Fonepole(d.couplingK, GetParameterAsFloat(COUPLING), d.paramCoef);
     vpd::Fonepole(d.spreadK, GetParameterAsFloat(SPREAD), d.paramCoef);
     vpd::Fonepole(d.manualK, GetParameterAsFloat(MANUAL), d.paramCoef);
@@ -730,7 +729,10 @@ void DyingLightModule::ControlStep() {
     if (d.phaseMix < 1e-4f) d.phaseMix = 0.0f;
     if (d.phaseMix > 0.9999f) d.phaseMix = 1.0f;
     const bool locked = GetParameterAsBool(PITCH_LOCK);
-    if (locked) d.pitch.Update();
+    if (locked && ++d.pitchDiv >= 3) { // once per 48 samples, as the sketch's once per block
+        d.pitchDiv = 0;
+        d.pitch.Update();
+    }
     const float manual_ms = ManualMs(d.manualK);
     const float want_ms = locked ? LockedMs(manual_ms, d.pitch.period_ms) : manual_ms;
     vpd::Fonepole(d.centreMs, CentreMs(want_ms, d.widthOct), locked ? d.pitchCoef : d.paramCoef);
@@ -769,12 +771,12 @@ void DyingLightModule::FrameStage() {
 
 void DyingLightModule::ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) {
     Impl &d = *m;
-    const float driveMix = kDriveMix * DepthAmount(GetParameterAsFloat(DEPTH));
     for (size_t i = 0; i < n; i++) {
         if ((d.ctrl & (Impl::kCtrlStep - 1)) == 0) ControlStep();
-        if ((d.stageCount & (Impl::kStageEvery - 1)) == 0) FrameStage(); // this 48-sample step's share of the frame work
+        if (d.stageCount == 0) FrameStage(); // this 48-sample step's share of the frame work (48 is no power of two: count, not mask)
         d.ctrl++;
-        d.stageCount++;
+        if (++d.stageCount == (uint32_t)Impl::kStageEvery) d.stageCount = 0;
+        const float driveMix = kDriveMix * DepthAmount(d.depthK); // the smoothed Depth, as in the sketch
 
         const float dry = 0.5f * (inL[i] + inR[i]);
         const float x = d.gate.Process(d.inCond.Process(dry));
@@ -837,13 +839,20 @@ void DyingLightModule::SetEnabled(bool isEnabled) {
         d.inputEnv = 0.0f;
         d.ctrl = 0;
         d.stageCount = 0;
+        d.pitchDiv = 0;
     }
 }
 
-void DyingLightModule::AlternateFootswitchPressed() { vpd::FreezePressed(*this, FREEZE, m_freezeSaved); }
-void DyingLightModule::AlternateFootswitchReleased() { vpd::FreezeReleased(*this, FREEZE, m_freezeSaved); }
+void DyingLightModule::SetTempo(uint32_t bpm) { // the swarm's rate from the tempo (Freeze stays a menu parameter)
+    SetParameterAsMagnitude(RATE, vpd::RateParamFromHz((float)bpm / 60.0f, kRateMinHz, kRateMaxHz));
+}
 
 float DyingLightModule::GetBrightnessForLED(int led_id) const {
     const float value = BaseEffectModule::GetBrightnessForLED(led_id);
-    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate
+    if (led_id != 1) return value;
+    // the left LED follows the swarm's average position: it pulses while the fireflies are in sync and
+    // settles half bright while they are scattered
+    float sum = 0.0f;
+    for (float p : m->swarm.pos) sum += p;
+    return vpd::SweepLed(value, sum / (float)kZones);
 }

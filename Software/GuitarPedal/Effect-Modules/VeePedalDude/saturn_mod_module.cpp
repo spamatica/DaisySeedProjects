@@ -4,7 +4,7 @@
 // below) run one step per sample on the emulated chip, driven by a 7-shape LFO on the chip's MIXS
 // inputs; two engine copies crossfade on a program change. The sketch's Terrarium knob/switch reads
 // are replaced by the module's parameters, its footswitch logic by the alternate-footswitch hooks
-// (the left footswitch taps the tempo, the left LED blinks at the rate), and the pedal framework
+// (the left footswitch taps the tempo, the left LED follows the LFO), and the pedal framework
 // takes care of bypass. Control updates
 // run every kCtrlStep samples keyed on a sample counter, so the block and per-sample paths stay
 // identical. The two sound RAM rings (2 x 64 K words) live in SDRAM; single-instance only.
@@ -1328,6 +1328,22 @@ Boost boost;
 Lfo lfo;
 daisysp::Oscillator carrier;                         // RING MOD's carrier (band-limited shapes)
 daisysp::Oscillator wobble;                          // RING MOD's carrier wobble
+int carrier_shape = -1;                              // the shape the carrier is set to (-1 = none yet)
+void SetCarrierShape(int w);
+// (Re)start the RING MOD oscillators at a DSP rate. Oscillator::Init puts them back to a sine at half
+// amplitude and 100 Hz, so their settings are applied again here: the sketch did this only once in
+// setup(), and its LO-FI restart left the carrier a sine and the wobble at 100 Hz until Wave changed.
+void InitOscillators(float fs) {
+  carrier.Init(fs);
+  carrier.SetAmp(1.0f);
+  wobble.Init(fs);
+  wobble.SetWaveform(daisysp::Oscillator::WAVE_SIN);
+  wobble.SetAmp(1.0f);
+  wobble.SetFreq(RING_WOBBLE_HZ);
+  const int w = carrier_shape;
+  carrier_shape = -1;
+  if (w >= 0) SetCarrierShape(w);
+}
 daisysp::Tone lofi_lp;
 
 // =============================================================================
@@ -1337,6 +1353,7 @@ int16_t coef_target[SHARED_COEFS];
 float drive_target = 1.0f, boost_target = 1.0f, wet_comp_target = 1.0f, tone_target = 20000.0f, mix_target = 0.5f;
 float rate_hz = 1.0f, depth = 0.5f, feedback = 0.0f, fs_g = 48000.0f;
 bool lofi_wanted = false, dynamic_on = false, rotary = false;
+float led_pos = 1.0f; // the left LED: where the modulation is (0..1); steady for the ring mod
 int program = START_PROGRAM, wave = START_WAVE;
 int targets_for = -1;
 bool running_lofi = false;
@@ -1346,12 +1363,6 @@ float DrivePush(float k)   { return fmaxf(0.0f, (k - DRIVE_CLEAN_UNTIL) / (1.0f 
 float DriveDb(float k)     { return DRIVE_PRE_MAX_DB * DrivePush(k); }
 float InGain(float k)      { return IN_GAIN_MIN + (IN_GAIN_MAX - IN_GAIN_MIN) * DrivePush(k); }
 float RateHz(float k)      { return RATE_MIN_HZ * powf(RATE_MAX_HZ / RATE_MIN_HZ, k); }
-// The modulation rate the left LED blinks at: the LFO, the rotary's horn, none for the ring mod (audio rate)
-float LfoHz(int kind, float k) {
-  if (kind == K_RING) return 0.0f;
-  if (kind == K_ROTARY) return ROTARY_SLOW_MIN_HZ + (ROTARY_SLOW_MAX_HZ - ROTARY_SLOW_MIN_HZ) * k;
-  return RateHz(k);
-}
 float ToneHz(float k)      { return TONE_MIN_HZ * powf(TONE_MAX_HZ / TONE_MIN_HZ, k); }
 
 void UpdateTargets() {      // control step: params -> coefficients and targets
@@ -1506,7 +1517,7 @@ void ApplyChanges() {       // callback, once per block
     running_lofi = lofi_wanted;
     e.Start(program, running_lofi);
     lfo.Init(DspRate(running_lofi));
-    carrier.Init(DspRate(running_lofi)); wobble.Init(DspRate(running_lofi));
+    InitOscillators(DspRate(running_lofi));
     gate.Open();
     return;
   }
@@ -1517,9 +1528,8 @@ void ApplyChanges() {       // callback, once per block
 }
 
 void SetCarrierShape(int w) {               // RING MOD: shapes 1..5 band-limited
-  static int last = -1;
-  if (w == last) return;
-  last = w;
+  if (w == carrier_shape) return;
+  carrier_shape = w;
   const uint8_t shapes[5] = {daisysp::Oscillator::WAVE_SIN, daisysp::Oscillator::WAVE_POLYBLEP_TRI, daisysp::Oscillator::WAVE_POLYBLEP_SQUARE,
                              daisysp::Oscillator::WAVE_POLYBLEP_SAW, daisysp::Oscillator::WAVE_POLYBLEP_SAW};
   if (w < 5) { carrier.SetWaveform(shapes[w]); carrier.SetAmp(w == 4 ? -1.0f : 1.0f); }
@@ -1673,12 +1683,7 @@ void SaturnModModule::Init(float sample_rate) {
     running_lofi = lofi_wanted;
     fs_g = DspRate(running_lofi);
     lfo.Init(fs_g);
-    carrier.Init(fs_g);
-    carrier.SetAmp(1.0f);
-    wobble.Init(fs_g);
-    wobble.SetWaveform(daisysp::Oscillator::WAVE_SIN);
-    wobble.SetAmp(1.0f);
-    wobble.SetFreq(RING_WOBBLE_HZ);
+    InitOscillators(fs_g);
     eng[0].id = 0;
     eng[1].id = 1;
     UpdateTargets();
@@ -1706,8 +1711,6 @@ void SaturnModModule::ControlStep() {
     SetCarrierShape(wave);
     fs_g = DspRate(running_lofi);
     rotary = PROGRAMS[eng[act].prog].kind == K_ROTARY;
-    m_ledBlink.SetHz(LfoHz(PROGRAMS[program].kind, Knob(RATE)), GetSampleRate());
-    m_ledBlink.Advance(kCtrlStep);
 }
 
 void SaturnModModule::ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) {
@@ -1735,6 +1738,7 @@ void SaturnModModule::ProcessBlock(const float *inL, const float *inR, float *ou
                               : rate_hz)) *
                              (dynamic_on ? 1.0f + DYN_RATE * dyn : 1.0f);
             const float u = lfo.Process(p.kind == K_RING || rotary ? rate_hz : hz, fs_g, wave);
+            led_pos = p.kind == K_RING ? 1.0f : (rotary ? 0.5f + 0.5f * sinf(vpd::kTwoPi * e.mod.horn_ph) : u);
             int32_t mx[MIXS_N] = {0};
             const int32_t m0 = to_saturn.Process(s); // 3
             mx[0] = m0;
@@ -1813,6 +1817,23 @@ void SaturnModModule::SetEnabled(bool isEnabled) {
     if (isEnabled && !wasEnabled && !IsTrailing()) {
         const float sr = GetSampleRate();
         s_sr = sr;
+        // fresh state, not only fresh coefficients: the structs' Init() set coefficients only (the sketch
+        // ran it once in setup()), so envelopes, DC trackers, the limiter and the LFO carried over
+        in_clean = CleanUp{};
+        out_clean = CleanUp{};
+        pre_boost = FixedBoost{};
+        post_boost = FixedBoost{};
+        soft_gate = SoftGate{};
+        drive = Drive{};
+        low_cut = LowCut{};
+        to_saturn = ToSaturn{};
+        dc_remover = DcRemover{};
+        tail_gate = TailGate{};
+        tone_filter = ToneFilter{};
+        gate = Gate{};
+        mix = Mix{};
+        boost = Boost{};
+        lfo = Lfo{};
         in_clean.Init();
         out_clean.Init();
         pre_boost.Init(PRE_BOOST_DB);
@@ -1840,12 +1861,7 @@ void SaturnModModule::SetEnabled(bool isEnabled) {
         running_lofi = lofi_wanted;
         fs_g = DspRate(running_lofi);
         lfo.Init(fs_g);
-        carrier.Init(fs_g);
-        carrier.SetAmp(1.0f);
-        wobble.Init(fs_g);
-        wobble.SetWaveform(daisysp::Oscillator::WAVE_SIN);
-        wobble.SetAmp(1.0f);
-        wobble.SetFreq(RING_WOBBLE_HZ);
+        InitOscillators(fs_g);
         held_wet = lofi_acc = 0.0f;
         wet_comp = 1.0f;
         dyn_env = 0.0f;
@@ -1873,5 +1889,5 @@ void SaturnModModule::SetTempo(uint32_t bpm) { // one LFO cycle (rotary: one hor
 
 float SaturnModModule::GetBrightnessForLED(int led_id) const {
     const float value = BaseEffectModule::GetBrightnessForLED(led_id);
-    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate
+    return led_id == 1 ? vpd::SweepLed(value, led_pos) : value; // the left LED follows the LFO
 }

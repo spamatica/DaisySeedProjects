@@ -20,6 +20,15 @@ constexpr float kTwoPi = 2.0f * kPi;
 constexpr float kHalfPi = 0.5f * kPi;
 
 inline void Fonepole(float &v, float target, float coef) { v += (target - v) * coef; }
+// Fonepole that also arrives: a slow one-pole stops short of its target once (target - v) * coef is
+// below half a float step (e.g. ~1e-3 short at 1.0 with a 400 ms glide), so the last stretch moves
+// by at least min_step per call and then lands on the target exactly.
+inline void GlideTo(float &v, float target, float coef, float min_step) {
+    const float d = target - v;
+    float step = d * coef;
+    if (fabsf(step) < min_step) step = fabsf(d) <= min_step ? d : (d > 0.0f ? min_step : -min_step);
+    v += step;
+}
 inline float CoefFromMs(float ms, float rate) { return fminf(1.0f, 1.0f / (ms * 0.001f * rate)); }
 inline float OnePoleCoef(float hz, float sr) { return 1.0f - expf(-kTwoPi * hz / sr); }
 inline float DbToGain(float db) { return powf(10.0f, db / 20.0f); }
@@ -238,23 +247,22 @@ inline void FreezeReleased(BaseEffectModule &fx, int freeze_param, bool &saved) 
     fx.SetParameterAsBool(freeze_param, saved);
 }
 
-// Square-wave blink at a beat rate, for the left LED (led_id 1) of an effect with a tempo-like
-// parameter (a time or a rate): SetBeat() with the beat period in seconds or SetHz() with the rate,
-// Step() once per sample or Advance(n) once per n samples, Value() high for the first half of each
-// beat (same convention as the old delay modules' tempo LED). A rate of 0 stops the blink (LED on).
+// Square-wave blink at a beat rate, for the left LED (led_id 1) of an effect with a time parameter
+// (a delay): SetBeat() with the beat period in seconds, Step() once per sample, Value() high for the
+// first half of each beat (same convention as the old delay modules' tempo LED).
 struct TempoBlink {
     float phase = 0.0f, inc = 0.0f;
     void SetBeat(float seconds, float sr) { inc = seconds > 1e-6f ? 1.0f / (seconds * sr) : 0.0f; }
-    void SetHz(float hz, float sr) { inc = hz > 0.0f ? hz / sr : 0.0f; }
-    void Advance(int samples) {
-        phase += inc * (float)samples;
+    void Step() {
+        phase += inc;
         if (phase >= 1.0f) phase -= floorf(phase);
     }
-    void Step() { Advance(1); }
     float Value() const { return (inc == 0.0f || phase < 0.5f) ? 1.0f : 0.0f; }
-    // The left LED: the framework's on/off brightness, blinking while the effect is on
-    float Led(float base) const { return base * Value(); }
 };
+
+// The left LED of a modulation effect: its brightness follows the modulation, pos 0..1 (where the
+// sweep is), between 20% and full, as Phaser and Multi Phaser do. base: the framework's on/off level.
+inline float SweepLed(float base, float pos) { return base * (0.2f + 0.8f * Clamp(pos, 0.0f, 1.0f)); }
 
 // Inverse of the Exp parameter mapping (param 0..1 -> Hz): the param value for a frequency in Hz.
 inline float RateParamFromHz(float hz, float min_hz, float max_hz) {

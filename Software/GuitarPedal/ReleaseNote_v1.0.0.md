@@ -53,12 +53,13 @@ been available, for instance midi is untested (though not touched) in this relea
   three FDNs, grain cloud, Ouija board), and **Guitar FM** (a polyphonic YM2612-style FM guitar
   synth with FFT pitch tracking and six patches). To fit all of them in the 480 KB code SRAM region,
   the default effect selection drops Dirty Verb, Spring Reverb, Tape Delay and Dual Echo (they stay
-  in `effects.json`, one `./pedal_setup enable` away). The second footswitch follows one rule
-  across these ports: where the effect has a Freeze parameter, Freeze is on while the footswitch is
-  held (Cemetery Dly, Knot Phaser, Jetstream, Phosphor, Dying Light, CemeteryVrb, Saturn Verb);
-  otherwise it taps the tempo into Rate (Mobius Phaser, Void Choir, Guitar FM, Saturn Mod), except
-  Sepulcher, which has no tempo-like parameter and keeps its slingshot while held. The second LED
-  blinks at the effect's time or rate (Phosphor: its Sweep) where it has one.
+  in `effects.json`, one `./pedal_setup enable` away). On these ports the second footswitch
+  taps the tempo into the modulation effects' rate (Knot Phaser, Jetstream, Mobius Phaser, Void Choir,
+  Phosphor's Sweep, Dying Light, Guitar FM, Saturn Mod; their Freeze, where they have one, is in the
+  menu), holds Freeze while pressed on Cemetery Dly, CemeteryVrb and Saturn Verb, and is the slingshot
+  on Sepulcher, which has no tempo-like parameter. The second LED
+  shows the movement: on the modulation effects its brightness follows the sweep (as on Phaser), on
+  Cemetery Dly it blinks at the delay Time.
 
 ## Effect-chains
 - Configuration of pedal-chains can now be done in `pedal_setup` which should make using it easier 

@@ -236,6 +236,7 @@ struct MainDelay {
         n_taps = 0;
         fading = false;
         xf = 0.0f;
+        line.w = 0; // writing restarts at 0, behind the chunked clear (which runs ahead of it)
     }
 };
 
@@ -327,6 +328,7 @@ struct GrainDelay {
         for (int k = 0; k < kVoices; k++) g[k].on = false;
         timer = 0.0f;
         lowpass.Reset();
+        ring.w = 0; // writing restarts at 0, behind the chunked clear
     }
 };
 

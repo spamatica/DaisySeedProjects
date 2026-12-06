@@ -255,6 +255,14 @@ void CemeteryDelayModule::ProcessBlock(const float *inL, const float *inR, float
     using namespace cemetery;
     for (size_t i = 0; i < n; i++) {
         if ((m_ctrl & (kCtrlStep - 1)) == 0) ControlStep();
+        if (m_clearing) { // one sample's share of clearing both lines, before this sample's write: the clear
+                          // stays ahead of the write heads (both restart at 0), so new playing is kept
+            for (int k = 0; k < kClearPerSample && m_clearPos < kMainLen; k++, m_clearPos++) {
+                s_mainMem[m_clearPos] = 0.0f;
+                s_grainMem[m_clearPos] = 0.0f;
+            }
+            if (m_clearPos >= kMainLen) m_clearing = false;
+        }
         m_ctrl++;
         m_ledBlink.Step();
 
@@ -293,13 +301,6 @@ void CemeteryDelayModule::ProcessBlock(const float *inL, const float *inR, float
         outL[i] = out;
         outR[i] = out;
 
-        if (m_clearing) { // one sample's share of clearing both lines (the reads above were muted)
-            for (int k = 0; k < kClearPerSample && m_clearPos < kMainLen; k++, m_clearPos++) {
-                s_mainMem[m_clearPos] = 0.0f;
-                s_grainMem[m_clearPos] = 0.0f;
-            }
-            if (m_clearPos >= kMainLen) m_clearing = false;
-        }
     }
 }
 

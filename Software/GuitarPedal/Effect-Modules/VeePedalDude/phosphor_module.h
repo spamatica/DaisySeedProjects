@@ -14,7 +14,7 @@ namespace bkshepherd {
 // Phosphor: port of Phosphor by VeePedalDude (CompletedFX, MIT). Waveform-picture flanger: an
 // oscilloscope snapshot's peaks and dips become the comb's taps, tuned to your note, then the time
 // base sweeps them across your harmonics. Octave up/down drawn from the same picture, optional
-// inverse swell and Roam (no anchoring), Freeze while the left footswitch is held. Mono. Single-instance only.
+// inverse swell and Roam (no anchoring), the left footswitch taps the tempo into Sweep. Mono. Single-instance only.
 class PhosphorModule : public BaseEffectModule {
   public:
     enum Param {
@@ -42,17 +42,14 @@ class PhosphorModule : public BaseEffectModule {
     void ProcessStereoBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) override;
     void SetEnabled(bool isEnabled) override;
     float GetMaxTrailSeconds() const override { return 4.0f; }
-    bool AlternateFootswitchForTempo() const override { return false; } // the left footswitch is Freeze (while held)
-    void AlternateFootswitchPressed() override;                          // Freeze on while the left button is held
-    void AlternateFootswitchReleased() override;                         // Freeze back to its previous state
-    float GetBrightnessForLED(int led_id) const override; // the left LED blinks at the Sweep
+    void SetTempo(uint32_t bpm) override; // the left footswitch taps the tempo into Sweep
+    float GetBrightnessForLED(int led_id) const override; // the left LED follows the modulation
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
     void ControlStep();
 
     static constexpr int kCtrlStep = 16;
-    bool m_freezeSaved = false;
     static constexpr int kLineSize = 4096;  // samples per history buffer (85 ms at 48 kHz)
     static constexpr int kMaxWindow = 2048; // samples in the biggest picture (42 ms)
     static constexpr int kMaxTaps = 12;
@@ -343,7 +340,6 @@ class PhosphorModule : public BaseEffectModule {
     float m_onsetWaitMs = -1.0f, m_onsetHoldMs = 0.0f;
     vpd::Ramp m_zoomR, m_fbR, m_mixR, m_upR, m_downR, m_inverseR;
     uint32_t m_ctrl = 0;
-    vpd::TempoBlink m_ledBlink; // the left LED
 };
 } // namespace bkshepherd
 #endif

@@ -16,7 +16,7 @@ namespace bkshepherd {
 // phaser, tremolo, harmonic trem, ring mod, rotary, detune) run one step per sample on the emulated
 // chip, driven by a 7-shape LFO on the chip's MIXS inputs. Two engine copies crossfade on a program
 // change. The pedal's framework takes care of bypass and of the knobs; the left footswitch taps
-// the tempo (Rate) and the left LED blinks at it. Mono. Single-instance only (the two sound
+// the tempo (Rate) and the left LED follows the LFO. Mono. Single-instance only (the two sound
 // RAM rings live in SDRAM).
 class SaturnModModule : public BaseEffectModule {
   public:
@@ -47,14 +47,13 @@ class SaturnModModule : public BaseEffectModule {
     void SetEnabled(bool isEnabled) override;
     float GetMaxTrailSeconds() const override { return 1.0f; }
     void SetTempo(uint32_t bpm) override; // the left footswitch taps the tempo: one LFO cycle per beat
-    float GetBrightnessForLED(int led_id) const override; // the left LED blinks at the Rate
+    float GetBrightnessForLED(int led_id) const override; // the left LED follows the modulation
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
     void ControlStep();
 
     uint32_t m_ctrl = 0;
-    vpd::TempoBlink m_ledBlink; // the left LED
 };
 } // namespace bkshepherd
 #endif

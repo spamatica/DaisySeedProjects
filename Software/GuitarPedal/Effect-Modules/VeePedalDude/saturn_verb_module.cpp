@@ -2176,8 +2176,8 @@ void UpdateTargets() {      // control step: params -> coefficients and targets
   program = ParBin(SaturnVerbModule::PROGRAM);
   if (program < 0) program = 0;
   if (program >= PROGRAM_COUNT) program = PROGRAM_COUNT - 1;
-  freeze = ParBool(SaturnVerbModule::FREEZE);
   infinite = ParBool(SaturnVerbModule::INFINITE);
+  freeze = ParBool(SaturnVerbModule::FREEZE) && !infinite; // as the sketch: Infinite wins, you keep playing into it
   const ProgramDef& p = PROGRAMS[program];
   const float k_decay = Knob(SaturnVerbModule::DECAY), k_size = Knob(SaturnVerbModule::SIZE);
   const float k_drive = Knob(SaturnVerbModule::DRIVE), k_time = Knob(SaturnVerbModule::PREDELAY), k_mod = Knob(SaturnVerbModule::MOD);
@@ -2422,6 +2422,26 @@ SaturnVerbModule::~SaturnVerbModule() {
 
 void SaturnVerbModule::ResetDsp(float sample_rate) {
     s_sr = sample_rate;
+    // fresh state, not only fresh coefficients: the structs' Init() set coefficients only (the sketch
+    // ran it once in setup()), so envelopes, DC trackers, the limiter and the LFO carried over
+    in_clean = CleanUp{};
+    out_clean = CleanUp{};
+    pre_boost = FixedBoost{};
+    post_boost = FixedBoost{};
+    soft_gate = SoftGate{};
+    drive = Drive{};
+    pre_delay = PreDelay{};
+    swell = Swell{};
+    low_cut = LowCut{};
+    feedback_loop = FeedbackLoop{};
+    to_saturn = ToSaturn{};
+    chip_guard = ChipGuard{};
+    dc_remover = DcRemover{};
+    tail_gate = TailGate{};
+    duck = Duck{};
+    gate = Gate{};
+    mix = Mix{};
+    boost = Boost{};
     in_clean.Init();
     out_clean.Init();
     pre_boost.Init(PRE_BOOST_DB);

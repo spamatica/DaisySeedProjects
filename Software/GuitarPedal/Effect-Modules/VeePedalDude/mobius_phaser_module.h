@@ -43,7 +43,7 @@ class MobiusPhaserModule : public BaseEffectModule {
     void ProcessStereoBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) override;
     void SetEnabled(bool isEnabled) override;
     void SetTempo(uint32_t bpm) override; // the left footswitch taps the tempo: one lap per beat
-    float GetBrightnessForLED(int led_id) const override; // the left LED blinks at the Rate
+    float GetBrightnessForLED(int led_id) const override; // the left LED follows the modulation
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
@@ -232,13 +232,12 @@ class MobiusPhaserModule : public BaseEffectModule {
     // block-rate smoothed params
     float m_span = 1.5f, m_width = 0.0f, m_fbTarget = 0.0f, m_mixK = 0.5f, m_driveK = 0.5f, m_bandTarget = 0.0f;
     int m_stageIndex = 1;
-    bool m_bandRunning = false;
+    bool m_bandRunning = false, m_firstStep = true;
     // ramps
     vpd::Ramp m_boost, m_bandMix, m_fb, m_mixX, m_mixP, m_mixA, m_fizzAmt, m_makeup, m_tapW[kPairs];
     float m_tapTarget[kPairs] = {0};
     float m_xcLow = 0.0f;
     uint32_t m_ctrl = 0;
-    vpd::TempoBlink m_ledBlink; // the left LED
 };
 } // namespace bkshepherd
 #endif

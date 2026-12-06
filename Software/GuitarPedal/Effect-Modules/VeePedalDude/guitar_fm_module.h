@@ -18,7 +18,7 @@ namespace bkshepherd {
 // strength drives the modulation index. The tracker analysis runs in the audio path, spread one stage
 // per 16-sample control step, so no call runs long. A hi-fi guitar lane (leveller, clipping stages,
 // cab) can be mixed under the synth, with an optional slap delay. The left footswitch taps the
-// tempo (Rate) and its LED blinks at it. Mono. Single-instance only (SDRAM delay line).
+// tempo (Rate); its LED follows the LFO lane. Mono. Single-instance only (SDRAM delay line).
 class GuitarFmModule : public BaseEffectModule {
   public:
     enum Param {
@@ -49,7 +49,7 @@ class GuitarFmModule : public BaseEffectModule {
     void SetEnabled(bool isEnabled) override;
     float GetMaxTrailSeconds() const override { return 0.5f; }
     void SetTempo(uint32_t bpm) override; // no Freeze parameter: the left footswitch taps the tempo (Rate)
-    float GetBrightnessForLED(int led_id) const override; // the left LED blinks at the Rate (LFO range)
+    float GetBrightnessForLED(int led_id) const override; // the left LED follows the modulation
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
@@ -60,7 +60,6 @@ class GuitarFmModule : public BaseEffectModule {
     std::unique_ptr<Impl> m;
     bool m_clearing = false;
     uint32_t m_clearPos = 0;
-    vpd::TempoBlink m_ledBlink; // the left LED
 };
 } // namespace bkshepherd
 #endif

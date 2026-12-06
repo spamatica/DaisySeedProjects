@@ -7,6 +7,7 @@
 // Control updates run every 16 samples (the sketch's MOD_STEP) keyed on a sample counter, so the
 // block and per-sample paths stay identical.
 #include "cemetery_verb_module.h"
+#include <algorithm>
 #include "vpd_common.h"
 #include <array>
 
@@ -67,7 +68,7 @@ const Tap kTaps[kNumTaps] = {
     {5473, +0.36777f},   {5497, +0.39465f},   {5642, +0.41323f},   {5666, -0.37874f},   {5801, +0.62933f},
     {5835, +0.42093f},   {6295, +0.60547f},   {6789, -0.38399f},   {6982, +0.41371f},   {7141, -0.36936f},
     {8129, -0.36427f},   {9629, +1.04157f},   {10316, +0.53070f},  {10665, -0.51390f},  {10969, +0.96008f},
-    {11003, -0.49059f},  {11463, +1.07586f},  {11487, +0.44547f},  {11656, +0.70521f},  {11690, +0.36888f},
+    {11003, -0.49059f},  {11463, +1.07586f},  {11487, +0.44547f},  {11656, +0.70561f},  {11690, +0.36888f},
     {11981, +0.50534f},  {12005, -0.55541f},  {12150, +0.54127f},  {12309, -0.62719f},  {12343, -0.41837f},
     {12499, -0.52693f},  {12523, +0.40368f},  {12803, +0.96844f},  {12996, -0.37091f},  {13017, +0.39617f},
     {13297, -0.59532f},  {13321, +0.54509f},  {13490, +0.48436f},  {13535, -0.47118f},  {13839, -0.47996f},
@@ -97,7 +98,7 @@ constexpr int kLinePad = 40;
 constexpr int kGrainLen = 32768; // grain source: 0.68 s
 constexpr int kGrainVoices = 8;
 constexpr int kOuijaChars = 28;  // 0..25 = A..Z, 26 = YES, 27 = NO
-constexpr uint32_t kClearPerSample = 8192;
+constexpr uint32_t kClearPerSample = 128; // floats cleared per sample: the ~2 MB take ~80 ms, ~24 KB per 48-sample block
 
 // SDRAM: the 24 network lines (1.5 MB), the input history and the grain source
 float DSY_SDRAM_BSS s_lineMem[3][kLines][kLineLen + kLinePad];
@@ -609,11 +610,84 @@ struct CemeteryVerbModule::Impl {
     float dryG = 1.0f, wetG = 1.0f, earlyG = 1.0f, sizeX = 1.0f, preSmp = 0.0f;
     float modSmp = 0.0f, fdnIn = 1.0f, cloudG = 0.0f, shimmerG = 0.0f, infG = 0.0f, latePrev = 0.0f;
     uint32_t ctrl = 0;
+    // early taps without the per-sample position maths: each tap's whole-sample delay and its two
+    // interpolation gains, worked out for tapSize/tapPre (-1 = not valid) and reused while Size and
+    // Predelay stay put. tapMaxPos: the furthest tap's position, which moves most with Size.
+    int tapIdx[kNumTaps];
+    float tapGa[kNumTaps], tapGb[kNumTaps];
+    float tapSize = -1.0f, tapPre = -1.0f, tapMaxPos = 0.0f;
+
+    void FixTaps(float size, float pre) {
+        for (int t = 0; t < taps_on_n; t++) {
+            const float dl = pre + taps_on[t].pos * size;
+            const int i = (int)dl;
+            const float f = dl - (float)i;
+            tapIdx[t] = i;
+            tapGa[t] = taps_on[t].gain * (1.0f - f);
+            tapGb[t] = taps_on[t].gain * f;
+        }
+        tapSize = size;
+        tapPre = pre;
+    }
+    // The early taps' sums for a chunk of samples (at most one control step), tap by tap: each tap reads
+    // one contiguous run of the history, which the data cache handles well (sample by sample, the 103
+    // taps scattered over the 256 KB SDRAM history kept evicting each other: the CPU overload on the
+    // pedal; the sketch does it per block for the same reason). The history holds the whole chunk
+    // already; w0 = its write index before the chunk, so sample k reads with the write index w0 + k + 1.
+    // Per sample the same decision as before: while Size or Predelay glide by more than kTapSettle
+    // samples (at the furthest tap) every tap is interpolated afresh; closer to the target the
+    // precomputed positions are used and refreshed whenever they are kTapTol samples off. The decision
+    // is replayed sample by sample, and each sample's sum adds the taps in the same order, so the result
+    // does not depend on how the audio is cut into blocks.
+    void EarlyTapsChunk(const float *size, const float *pre, int w0, int len, float *out) {
+        constexpr float kTapTol = 0.05f, kTapSettle = 4.0f;
+        const float *b = history.buf;
+        const int mask = history.mask;
+        for (int k = 0; k < len; k++) out[k] = 0.0f;
+        auto drift = [&](int k) { return fabsf(size[k] - tapSize) * tapMaxPos + fabsf(pre[k] - tapPre); };
+        auto away = [&](int k) { return fabsf(size[k] - sizeT) * tapMaxPos + fabsf(pre[k] - preT); };
+        int k = 0;
+        while (k < len) {
+            bool fixed = true;
+            if (drift(k) > kTapTol) {
+                if (away(k) > kTapSettle) fixed = false;
+                else FixTaps(size[k], pre[k]);
+            }
+            int e = k + 1; // the run of samples that take the same path without a new FixTaps
+            while (e < len && (fixed ? drift(e) <= kTapTol : (drift(e) > kTapTol && away(e) > kTapSettle))) e++;
+            if (fixed) {
+                for (int t = 0; t < taps_on_n; t++) {
+                    const float ga = tapGa[t], gb = tapGb[t];
+                    const int base = w0 - tapIdx[t]; // At(tapIdx) and At(tapIdx + 1) at sample k, as Ring::Read
+                    for (int n = k; n < e; n++) {
+                        const int i = base + n;
+                        out[n] += ga * b[i & mask] + gb * b[(i - 1) & mask];
+                    }
+                }
+            } else {
+                for (int t = 0; t < taps_on_n; t++) {
+                    const float g = taps_on[t].gain, tp = taps_on[t].pos;
+                    for (int n = k; n < e; n++) {
+                        const float dl = pre[n] + tp * size[n];
+                        const int ii = (int)dl;
+                        const float f = dl - (float)ii;
+                        const int i = w0 + n - ii;
+                        const float a = b[i & mask], c = b[(i - 1) & mask];
+                        out[n] += g * (a + f * (c - a)); // as gain * Ring::Read
+                    }
+                }
+            }
+            k = e;
+        }
+    }
 
     void PickTaps() {
         taps_on_n = 0;
         for (int t = 0; t < kNumTaps; t++)
             if (fabsf(kTaps[t].gain) >= kEarlyTapMinGain) taps_on[taps_on_n++] = kTaps[t];
+        tapMaxPos = 0.0f;
+        for (int t = 0; t < taps_on_n; t++) tapMaxPos = fmaxf(tapMaxPos, taps_on[t].pos);
+        tapSize = tapPre = -1.0f;
     }
     void ResetSmall() {
         inCond.Reset();
@@ -638,6 +712,7 @@ struct CemeteryVerbModule::Impl {
         dryG = wetG = earlyG = sizeX = 1.0f;
         preSmp = modSmp = fdnIn = 1.0f;
         cloudG = shimmerG = infG = latePrev = 0.0f;
+        tapSize = tapPre = -1.0f;
         fdnRr = 0;
         ctrl = 0;
     }
@@ -840,74 +915,99 @@ void CemeteryVerbModule::ControlStep() {
     d.tail.Modulate(d.modSmp, d.ouija.nudge[2]);
 }
 
+// The audio in chunks that end at the next control step (16 samples at most), in three passes: the
+// input side (Size/Predelay glides, the conditioned input into the history, the chunked clear), then
+// the early taps tap by tap (EarlyTapsChunk), then the rest sample by sample. A chunk never spans a
+// control step, so the result is the same however the audio is cut into blocks.
 void CemeteryVerbModule::ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) {
     Impl &d = *m;
     const float sr = GetSampleRate();
     const float smpPerMs = sr * 0.001f;
-    for (size_t i = 0; i < n; i++) {
+    float dryC[Impl::kCtrlStep], sizeC[Impl::kCtrlStep], preC[Impl::kCtrlStep], tapsC[Impl::kCtrlStep];
+    bool clearC[Impl::kCtrlStep];
+    size_t i = 0;
+    while (i < n) {
         if ((d.ctrl & (Impl::kCtrlStep - 1)) == 0) ControlStep();
-        d.ctrl++;
+        const int len = (int)std::min(n - i, (size_t)(Impl::kCtrlStep - (d.ctrl & (Impl::kCtrlStep - 1))));
+        d.ctrl += (uint32_t)len;
+        const int w0 = d.history.w;
 
-        vpd::Fonepole(d.dryG, d.dryT, d.cKnob);
-        vpd::Fonepole(d.wetG, d.wetT, d.cKnob);
-        vpd::Fonepole(d.earlyG, d.earlyT, d.cKnob);
-        vpd::Fonepole(d.sizeX, d.sizeT, d.cSize);
-        vpd::Fonepole(d.preSmp, d.preT, d.cSize);
-        vpd::Fonepole(d.modSmp, d.modT, d.cMod);
-        vpd::Fonepole(d.fdnIn, d.fz ? 0.0f : 1.0f, d.cFreeze);
-        const float freezeAmt = 1.0f - d.fdnIn;
-        vpd::Fonepole(d.cloudG, d.cloudT, d.cKnob);
-        vpd::Fonepole(d.shimmerG, d.shimmerT, d.cKnob);
-        vpd::Fonepole(d.infG, d.infT, d.cInf);
-
-        const float raw = 0.5f * (inL[i] + inR[i]); // mono: average the two input channels
-        const float dry = d.gate.Process(d.inCond.Process(raw));
-        d.history.Write(dry);
-
-        if (m_clearing) { // one sample's share of clearing the big buffers (the wet path below is muted)
-            uint32_t pos = m_clearPos, remaining = kClearPerSample, off = 0;
-            for (const auto &b : kClearBufs) {
-                if (remaining == 0) break;
-                if (pos >= off + b.n) {
+        // pass 1: the input side, sample by sample
+        for (int k = 0; k < len; k++) {
+            // Size/Predelay glides land on their targets (a plain one-pole stalls short of them, which kept
+            // the Ouija board and the early-tap fast path waiting for the glide to end); the last stretch
+            // moves at most 0.03 samples per sample at the furthest tap, inaudible
+            vpd::GlideTo(d.sizeX, d.sizeT, d.cSize, 1e-6f);
+            vpd::GlideTo(d.preSmp, d.preT, d.cSize, 1e-3f);
+            sizeC[k] = d.sizeX;
+            preC[k] = d.preSmp;
+            const float raw = 0.5f * (inL[i + k] + inR[i + k]); // mono: average the two input channels
+            dryC[k] = d.gate.Process(d.inCond.Process(raw));
+            clearC[k] = m_clearing;
+            if (m_clearing) { // one sample's share of clearing the big buffers, ahead of the history write
+                uint32_t pos = m_clearPos, remaining = kClearPerSample, off = 0;
+                for (const auto &b : kClearBufs) {
+                    if (remaining == 0) break;
+                    if (pos >= off + b.n) {
+                        off += b.n;
+                        continue;
+                    }
+                    const uint32_t local = pos > off ? pos - off : 0;
+                    const uint32_t count = (uint32_t)fminf((float)(b.n - local), (float)remaining);
+                    if (b.p != nullptr) memset(b.p + local, 0, count * sizeof(float));
+                    else memset(d.er_mem + local, 0, count * sizeof(float));
+                    remaining -= count;
                     off += b.n;
-                    continue;
                 }
-                const uint32_t local = pos > off ? pos - off : 0;
-                const uint32_t count = (uint32_t)fminf((float)(b.n - local), (float)remaining);
-                if (b.p != nullptr) memset(b.p + local, 0, count * sizeof(float));
-                else memset(d.er_mem + local, 0, count * sizeof(float));
-                remaining -= count;
-                off += b.n;
+                m_clearPos += kClearPerSample;
+                if (m_clearPos >= kClearTotal) m_clearing = false;
             }
-            m_clearPos += kClearPerSample;
-            if (m_clearPos >= kClearTotal) m_clearing = false;
-            outL[i] = dry;
-            outR[i] = dry;
-            continue;
+            d.history.Write(dryC[k]);
         }
 
-        const bool gliding = fabsf(d.sizeX - d.sizeT) > 1e-4f || fabsf(d.preSmp - d.preT) > 1e-3f;
-        if (d.ouijaOn && !gliding) d.ouija.Listen(dry);
+        // pass 2: 2 early taps, the measured echo pattern, stretched by Size and pushed back by Predelay
+        d.EarlyTapsChunk(sizeC, preC, w0, len, tapsC);
 
-        // 2 early taps: the measured echo pattern, stretched by Size and pushed back by Predelay
-        float taps = 0.0f;
-        for (int t = 0; t < d.taps_on_n; t++) taps += d.taps_on[t].gain * d.history.Read(d.preSmp + d.taps_on[t].pos * d.sizeX);
-        const float er = d.reflection.Process(taps); // 3
+        // pass 3: the rest, sample by sample
+        for (int k = 0; k < len; k++, i++) {
+            vpd::Fonepole(d.dryG, d.dryT, d.cKnob);
+            vpd::Fonepole(d.wetG, d.wetT, d.cKnob);
+            vpd::Fonepole(d.earlyG, d.earlyT, d.cKnob);
+            vpd::Fonepole(d.modSmp, d.modT, d.cMod);
+            vpd::Fonepole(d.fdnIn, d.fz ? 0.0f : 1.0f, d.cFreeze);
+            const float freezeAmt = 1.0f - d.fdnIn;
+            vpd::Fonepole(d.cloudG, d.cloudT, d.cKnob);
+            vpd::Fonepole(d.shimmerG, d.shimmerT, d.cKnob);
+            vpd::Fonepole(d.infG, d.infT, d.cInf);
+            const float dry = dryC[k], sizeX = sizeC[k];
 
-        const float fb = d.fbBus.Process(d.latePrev); // 10 (last sample's tail)
-        const bool cloudRun = d.cloudOn || d.cloudG > 1e-6f || d.shimmerG > 1e-6f; // skip once fully faded out
-        const float grains = d.cloud.Process(d.shimmer ? fb : dry, d.mode, d.sizeX, cloudRun, sr); // 11
-        const float grainSend = grains * (d.shimmer ? d.shimmerG : d.cloudG * kCloudSend);
-        d.erHist.Write((er + grainSend) * d.fdnIn + d.infG * fb);
-        const float late = d.bloomEq.Process(d.bloom.Process(d.erHist.Read(kBloomPredelayMs * smpPerMs * d.sizeX), freezeAmt)) // 4, 5
-                           + d.bodyEq.Process(d.body.Process(d.erHist.Read(kBodyPredelayMs * smpPerMs * d.sizeX), freezeAmt))
-                           + d.tailEq.Process(d.tail.Process(d.erHist.Read(kLongPredelayMs * smpPerMs * d.sizeX), freezeAmt));
-        d.latePrev = late;
-        const float wet = d.toneTilt.Process(d.earlyG * er + late + d.cloudG * kCloudDirect * grains); // 6
-        const float mixed = d.dryG * dry + d.wetG * wet; // 7
-        const float out = d.limiter.Process(d.outCond.Process(mixed)); // 7b, 7c, 8
-        outL[i] = out;
-        outR[i] = out;
+            if (clearC[k]) { // clearing: the wet path is muted, the dry part passes as after the clear
+                const float out = d.limiter.Process(d.outCond.Process(d.dryG * dry));
+                outL[i] = out;
+                outR[i] = out;
+                continue;
+            }
+
+            const bool gliding = fabsf(sizeX - d.sizeT) > 1e-4f || fabsf(preC[k] - d.preT) > 1e-3f;
+            if (d.ouijaOn && !gliding) d.ouija.Listen(dry);
+
+            const float er = d.reflection.Process(tapsC[k]); // 3
+
+            const float fb = d.fbBus.Process(d.latePrev); // 10 (last sample's tail)
+            const bool cloudRun = d.cloudOn || d.cloudG > 1e-6f || d.shimmerG > 1e-6f; // skip once fully faded out
+            const float grains = d.cloud.Process(d.shimmer ? fb : dry, d.mode, sizeX, cloudRun, sr); // 11
+            const float grainSend = grains * (d.shimmer ? d.shimmerG : d.cloudG * kCloudSend);
+            d.erHist.Write((er + grainSend) * d.fdnIn + d.infG * fb);
+            const float late = d.bloomEq.Process(d.bloom.Process(d.erHist.Read(kBloomPredelayMs * smpPerMs * sizeX), freezeAmt)) // 4, 5
+                               + d.bodyEq.Process(d.body.Process(d.erHist.Read(kBodyPredelayMs * smpPerMs * sizeX), freezeAmt))
+                               + d.tailEq.Process(d.tail.Process(d.erHist.Read(kLongPredelayMs * smpPerMs * sizeX), freezeAmt));
+            d.latePrev = late;
+            const float wet = d.toneTilt.Process(d.earlyG * er + late + d.cloudG * kCloudDirect * grains); // 6
+            const float mixed = d.dryG * dry + d.wetG * wet; // 7
+            const float out = d.limiter.Process(d.outCond.Process(mixed)); // 7b, 7c, 8
+            outL[i] = out;
+            outR[i] = out;
+        }
     }
 }
 
@@ -949,6 +1049,13 @@ void CemeteryVerbModule::SetEnabled(bool isEnabled) {
     BaseEffectModule::SetEnabled(isEnabled);
     if (isEnabled && !wasEnabled && !IsTrailing()) {
         m->ResetSmall();
+        // start Size, Predelay and the modulation depth at the current settings (no glide from a
+        // default after switching on, which bent the pitch of the first notes)
+        Impl &d = *m;
+        const float smpPerMs = GetSampleRate() * 0.001f;
+        d.sizeT = d.sizeX = SizeTarget(GetParameterAsFloat(SIZE));
+        d.preT = d.preSmp = GetParameterAsFloat(PREDELAY) * kPredelayMaxMs * smpPerMs;
+        d.modT = d.modSmp = (GetParameterAsBool(OUIJA) ? kDriftDepthMs : kModDepthMs) * smpPerMs;
         m_clearing = true;
         m_clearPos = 0;
     }

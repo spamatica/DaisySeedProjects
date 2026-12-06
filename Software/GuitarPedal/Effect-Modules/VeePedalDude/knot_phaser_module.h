@@ -41,17 +41,16 @@ class KnotPhaserModule : public BaseEffectModule {
     void ProcessMonoBlock(const float *in, float *outL, float *outR, size_t n) override;
     void ProcessStereoBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) override;
     void SetEnabled(bool isEnabled) override;
-    bool AlternateFootswitchForTempo() const override { return false; } // the left footswitch is Freeze (while held)
-    void AlternateFootswitchPressed() override;                          // Freeze on while the left button is held
-    void AlternateFootswitchReleased() override;                         // Freeze back to its previous state
-    float GetBrightnessForLED(int led_id) const override; // the left LED blinks at the Rate
+    void SetTempo(uint32_t bpm) override; // the left footswitch taps the tempo: one tube winding (Rate) per beat
+    float GetBrightnessForLED(int led_id) const override; // the left LED follows the modulation
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
     void ControlStep();
 
     static constexpr int kCtrlStep = 16;
-    bool m_freezeSaved = false;
+    bool m_firstStep = false;
+    float m_tubeNow = 0.0f; // the tube angle within the control step (stutter), as the sketch's per-sample copy
     static constexpr int kStages = 6;
     static constexpr int kKnotP = 2, kKnotQ = 3;
 
@@ -115,9 +114,11 @@ class KnotPhaserModule : public BaseEffectModule {
             return x;
         }
         void SetSpeedStep(float sr) { tube_step = vpd::kTwoPi * speed / sr; }
-        void AdvanceSample() { // once per sample
+        // once per control step, as the sketch once per block: tube from t, then t moves on by n samples
+        // (per-sample steps of t are too small for float at slow rates and made the sweep uneven)
+        void Advance(int n) {
             tube = Wrap((float)kKnotQ * t);
-            t = Wrap(t + tube_step / (float)kKnotQ);
+            t = Wrap(t + tube_step * (float)n / (float)kKnotQ);
         }
         float Height() const { return sinf(tube); }          // +1 over the top of the tube, -1 underneath
         float Rim() const { return cosf(tube); }             // +1 outer rim, -1 inner rim
@@ -218,7 +219,6 @@ class KnotPhaserModule : public BaseEffectModule {
     int m_crushHold = 1;
     float m_crushStep = 0.2f;
     uint32_t m_ctrl = 0;
-    vpd::TempoBlink m_ledBlink; // the left LED
 };
 } // namespace bkshepherd
 #endif

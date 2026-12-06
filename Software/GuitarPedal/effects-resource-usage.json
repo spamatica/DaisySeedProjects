@@ -942,7 +942,10 @@
    "ram_d2": 0,
    "sram": 37206,
    "sdram": 1969924,
-   "static_source": "object files (arm-none-eabi-size -A)"
+   "static_source": "object files (arm-none-eabi-size -A)",
+   "cpu_avg": 84.0,
+   "cpu_peak": 87.0,
+   "cpu_source": "read off the pedal's status display while playing, 2026-12-06, after the chunked early-tap rework (not with tools/pedal_profile.py); close to the limit"
   },
   "vee_guitar_fm": {
    "dtcm": 45275,

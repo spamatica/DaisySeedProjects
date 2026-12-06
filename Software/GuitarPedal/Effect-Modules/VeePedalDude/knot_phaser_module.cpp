@@ -114,6 +114,7 @@ void KnotPhaserModule::Init(float sample_rate) {
     m_knot.SetSpeedStep(sample_rate);
     m_ctrl = 0;
     ControlStep();
+    m_firstStep = true; // the first ControlStep after the settings are loaded takes the stored Rate
     m_depth = GetParameterAsFloat(DEPTH);
     m_spread = GetParameterAsFloat(SPREAD);
     m_driveK = GetParameterAsFloat(DRIVE);
@@ -138,10 +139,12 @@ void KnotPhaserModule::ControlStep() {
     vpd::Fonepole(m_stutT, GetParameterAsBool(STUTTER) ? 1.0f : 0.0f, m_switchCoef);
     vpd::Fonepole(m_crushT, GetParameterAsBool(CRUSH) ? 1.0f : 0.0f, m_crushCoef);
 
+    if (m_firstStep && !frozen) m_knot.speed = RateTarget(GetParameterAsFloat(RATE)); // start at the stored Rate (settings load after Init)
+    m_firstStep = false;
     vpd::Fonepole(m_knot.speed, frozen ? 0.0f : RateTarget(GetParameterAsFloat(RATE)), frozen ? m_freezeCoef : m_rateCoef);
     m_knot.SetSpeedStep(GetSampleRate());
-    m_ledBlink.SetHz(RateTarget(GetParameterAsFloat(RATE)), GetSampleRate());
-    m_ledBlink.Advance(kCtrlStep);
+    m_knot.Advance(kCtrlStep);
+    m_tubeNow = m_knot.tube;
 
     const float height = m_knot.Height(), rim = m_knot.Rim(), ring = m_knot.Ring();
     const float spread_oct = fmaxf(0.0f, m_spread * kSpreadMaxOct * (1.0f + kRingSpread * ring));
@@ -177,9 +180,9 @@ void KnotPhaserModule::ProcessBlock(const float *inL, const float *inR, float *o
         m_xLow += m_lowcutCoef * (x - m_xLow);
         float y = m_phaser.Process(x, m_xLow, m_fb.Next(), m_lowcutCoef);
         const bool frozen = GetParameterAsBool(FREEZE);
-        const float tube = m_knot.tube;
-        y = m_stutter.Process(y, tube, frozen, m_stutAmt.Next());
-        m_knot.AdvanceSample();
+        y = m_stutter.Process(y, m_tubeNow, frozen, m_stutAmt.Next());
+        m_tubeNow += m_knot.tube_step;
+        if (m_tubeNow >= vpd::kTwoPi) m_tubeNow -= vpd::kTwoPi;
         y = m_crush.Process(y, m_crushHold, m_crushStep, m_crushAmt.Next());
         y *= m_level.Next();
         y = m_limiter.Process(m_outCond.Process(y));
@@ -236,11 +239,12 @@ void KnotPhaserModule::SetEnabled(bool isEnabled) {
     }
 }
 
-void KnotPhaserModule::AlternateFootswitchPressed() { vpd::FreezePressed(*this, FREEZE, m_freezeSaved); }
-
-void KnotPhaserModule::AlternateFootswitchReleased() { vpd::FreezeReleased(*this, FREEZE, m_freezeSaved); }
+void KnotPhaserModule::SetTempo(uint32_t bpm) { // one tube winding per beat (Freeze stays a menu parameter)
+    SetParameterAsMagnitude(RATE, vpd::RateParamFromHz((float)bpm / 60.0f, kRateMinHz, kRateMaxHz));
+}
 
 float KnotPhaserModule::GetBrightnessForLED(int led_id) const {
     const float value = BaseEffectModule::GetBrightnessForLED(led_id);
-    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate
+    // the left LED follows the bead over the tube, which is what sweeps the phaser
+    return led_id == 1 ? vpd::SweepLed(value, 0.5f + 0.5f * m_knot.Height()) : value;
 }

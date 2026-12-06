@@ -44,7 +44,7 @@ class VoidChoirModule : public BaseEffectModule {
     void SetEnabled(bool isEnabled) override;
     float GetMaxTrailSeconds() const override { return 4.0f; }
     void SetTempo(uint32_t bpm) override; // no Freeze parameter: the left footswitch taps the tempo (Rate)
-    float GetBrightnessForLED(int led_id) const override; // the left LED blinks at the Rate
+    float GetBrightnessForLED(int led_id) const override; // the left LED follows the modulation
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
@@ -232,8 +232,9 @@ class VoidChoirModule : public BaseEffectModule {
     struct Choir {
         float off[kVoices], depth[kVoices], speed[kVoices], phase[kVoices], duty_bias[kVoices], pwm[kVoices], delay[kVoices];
         int src[kVoices], steps[kVoices];
-        float pwm_c = 0.004f, delay_c = 0.002f;
+        float pwm_c = 0.004f, delay_c = 0.002f, samples_per_ms = 48.0f;
         void Init(float edge_ms, float glide_ms, float spread_ms, float samples_per_ms, float sr) {
+            this->samples_per_ms = samples_per_ms;
             uint32_t seed = 0xC0A1BEEF; // fixed seed: same choir every boot
             const float mid = 0.5f * (float)(kVoices - 1);
             for (int v = 0; v < kVoices; v++) {
@@ -280,7 +281,7 @@ class VoidChoirModule : public BaseEffectModule {
         void Reset() {
             for (int v = 0; v < kVoices; v++) {
                 pwm[v] = 0.0f;
-                delay[v] = 18.0f * 48.0f;
+                delay[v] = 18.0f * samples_per_ms;
             }
         }
     };
@@ -335,12 +336,13 @@ class VoidChoirModule : public BaseEffectModule {
     float m_paramCoef = 0.01f, m_switchCoef = 0.01f, m_linkCoef = 0.01f, m_crushCoef = 0.01f, m_rotorCoef = 0.01f, m_rotorBaseCoef = 0.01f;
     // block-rate smoothed params
     float m_baseK = 0.5f, m_depthK = 0.5f, m_mixK = 0.5f, m_rateK = 0.5f, m_driveK = 0.0f, m_dutyK = 0.5f;
+    float m_dutyA = 0.5f, m_dutyB = 0.5f, m_crushStep = 0.1f; // from the smoothed Duty/Drive (ControlStep)
+    int m_crushHold = 1;
     float m_linkA = 0.0f, m_linkB = 0.0f, m_rotorOn = 0.0f, m_swell = 0.0f, m_subT = 0.0f, m_crushT = 0.0f;
     float m_rotorBaseMs = 0.0f;
     // ramps
     vpd::Ramp m_driveG, m_driveIg, m_makeup, m_fbAmt, m_subG, m_crushAmt, m_mixR, m_baseR, m_depthR;
     uint32_t m_ctrl = 0;
-    vpd::TempoBlink m_ledBlink; // the left LED
 };
 } // namespace bkshepherd
 #endif

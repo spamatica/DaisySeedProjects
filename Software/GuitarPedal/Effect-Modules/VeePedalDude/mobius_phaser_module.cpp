@@ -1,7 +1,7 @@
 // Mobius Phaser: port of MobiusPhaser by VeePedalDude (https://github.com/VeePedalDude/CompletedFX,
 // MIT). A barber-pole phaser steered by a Moebius strip: two voices travel the front and back laps of
 // the strip (stage count 2..12 on a menu parameter), with drive, a linked cut band, a motion expander
-// and a front/back tilt. The left footswitch taps the tempo (one lap per beat); its LED blinks at Rate.
+// and a front/back tilt. The left footswitch taps the tempo (one lap per beat); its LED swells once per lap.
 #include "mobius_phaser_module.h"
 #include <array>
 
@@ -133,6 +133,7 @@ void MobiusPhaserModule::Init(float sample_rate) {
     }
 
     m_travel.speed = RateTarget(0.5f);
+    m_firstStep = true;
     m_span = SpanTarget(GetParameterAsFloat(SPAN));
     m_width = WidthTarget(GetParameterAsFloat(WIDTH));
     m_mixK = GetParameterAsFloat(MIX);
@@ -153,9 +154,11 @@ void MobiusPhaserModule::ControlStep() {
     m_motion.Update(kCtrlStep);
     const float dir = GetParameterAsBool(FALL) ? -1.0f : 1.0f;
     const float rate_target = RateTarget(GetParameterAsFloat(RATE));
+    if (m_firstStep) { // start at the stored Rate (the settings are loaded after Init), as the sketch starts at the knob
+        m_travel.speed = dir * rate_target;
+        m_firstStep = false;
+    }
     const float coef = fabsf(m_travel.speed) > rate_target * 1.05f ? m_rampDownCoef : m_rateCoef;
-    m_ledBlink.SetHz(rate_target, sr);
-    m_ledBlink.Advance(kCtrlStep);
     vpd::Fonepole(m_span, SpanTarget(GetParameterAsFloat(SPAN)), m_paramCoef);
     vpd::Fonepole(m_width, WidthTarget(GetParameterAsFloat(WIDTH)), m_paramCoef);
     vpd::Fonepole(m_fbTarget, FeedbackTarget(GetParameterAsFloat(FEEDBACK)), m_paramCoef);
@@ -203,7 +206,6 @@ void MobiusPhaserModule::ControlStep() {
 }
 
 void MobiusPhaserModule::ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) {
-    const bool band_on = m_bandTarget > 0.0f || m_bandMix.v > 0.0f;
     for (size_t i = 0; i < n; i++) {
         if ((m_ctrl & (kCtrlStep - 1)) == 0) ControlStep();
         m_ctrl++;
@@ -219,7 +221,7 @@ void MobiusPhaserModule::ProcessBlock(const float *inL, const float *inR, float 
         float ph = m_stripA.Process(xc, m_xcLow, f, m_lowcutCoef, tap, a1) +
                    m_stripB.Process(xc, m_xcLow, f, m_lowcutCoef, tap, a2);
         float ap = a1 + a2;
-        if (band_on) {
+        if (m_bandRunning) { // set by ControlStep, as the sketch decides it after the block's control update
             const float band = m_bandA.Process(xc, m_xcLow, f, m_lowcutCoef, tap, a1) +
                                m_bandB.Process(xc, m_xcLow, f, m_lowcutCoef, tap, a2);
             ph += 0.5f * b * (band - ph);
@@ -297,5 +299,6 @@ void MobiusPhaserModule::SetTempo(uint32_t bpm) { // one lap per beat
 
 float MobiusPhaserModule::GetBrightnessForLED(int led_id) const {
     const float value = BaseEffectModule::GetBrightnessForLED(led_id);
-    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate
+    // the left LED swells once per lap of the strip (once per beat after a tap)
+    return led_id == 1 ? vpd::SweepLed(value, 0.5f - 0.5f * cosf(vpd::kTwoPi * m_travel.q)) : value;
 }

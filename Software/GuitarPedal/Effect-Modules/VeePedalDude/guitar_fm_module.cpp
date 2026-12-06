@@ -6,7 +6,7 @@
 // stage per 16-sample control step (window, eleven FFT butterfly stages, peak pick, voice hand-out),
 // keyed on a sample counter, so no call runs long and the block and per-sample paths stay identical.
 // The pedal's framework takes care of bypass; the left footswitch taps the tempo (Rate) and the left
-// LED blinks at it.
+// LED follows the LFO lane.
 #include "guitar_fm_module.h"
 #include "vpd_common.h"
 #include "daisysp.h"
@@ -280,7 +280,7 @@ struct HiFiGuitar {
         const float h2 = a_hp2 * (hp2_y + y - hp2_x);
         hp2_x = y;
         hp2_y = h2;
-        y = h2;
+        y = h2 * 0.45f; // the sketch's lane level (it sits inside Shape(), a pass-through with GTR_HARM 0)
         // presence
         shelf += (1.0f - a_shelf) * (y - shelf); // low pass
         y += (y - shelf) * kGtrPresence; // + the highs again
@@ -620,8 +620,8 @@ static const auto s_metaData = [] {
         knobMapping : 3,
         midiCCMapping : 33,
         unit : " Hz",
-        decimals : 1,
-        displayFn : [](float v) { return ParamDisplay::Exp(v, kRateVibMin, kRateVibMax); }};
+        decimals : 2,
+        displayFn : [](float v) { return ParamDisplay::Exp(v, kRateLfoMin, kRateLfoMax); }}; // the LFO lane (tap tempo, LED)
     params[GuitarFmModule::CONTOUR] = {
         name : "Contour",
         valueType : ParameterValueType::Float,
@@ -631,7 +631,9 @@ static const auto s_metaData = [] {
         midiCCMapping : 34,
         unit : " ms",
         decimals : 0,
-        displayFn : [](float v) { return ParamDisplay::Exp(v, kContourMinMs, kContourMaxMs); }};
+        displayFn : [](float v) { // the decay time as played: it reaches the maximum at kContourHold, then holds
+            return v >= kContourHold ? kContourMaxMs : kContourMinMs * powf(kContourMaxMs / kContourMinMs, v / kContourHold);
+        }};
     params[GuitarFmModule::SYNTH_VOL] = {
         name : "Synth",
         valueType : ParameterValueType::Float,
@@ -1007,15 +1009,13 @@ void GuitarFmModule::ControlStep() {
     vpd::Fonepole(d.depth_sm, GetParameterAsFloat(DEPTH), d.cKnobSm);
     vpd::Fonepole(d.touch_sm, GetParameterAsFloat(TOUCH), d.cKnobSm);
     vpd::Fonepole(d.rate_sm, GetParameterAsFloat(RATE), d.cKnobSm);
-    m_ledBlink.SetHz(RateMap(d.rate_sm, kRateLfoMin, kRateLfoMax), sr);
-    m_ledBlink.Advance(Impl::kCtrlStep);
     vpd::Fonepole(d.contour_sm, GetParameterAsFloat(CONTOUR), d.cKnobSm);
     d.vibratoOn = GetParameterAsBool(VIBRATO);
     d.delayOn = GetParameterAsBool(DELAY);
     d.clean = GetParameterAsBool(CLEAN);
     d.lfoOn = GetParameterAsBool(LFO_DEPTH);
-    d.arpOn = GetParameterAsBool(ARP);
     d.harmonyOn = GetParameterAsBool(HARMONY);
+    d.arpOn = GetParameterAsBool(ARP) && !d.harmonyOn; // as in the sketch: the arp is off while harmony is on
     d.patch = GetParameterAsBinnedValue(PATCH) - 1;
     if (d.patch < 0) d.patch = 0;
     if (d.patch >= kNumPatches) d.patch = kNumPatches - 1;
@@ -1158,12 +1158,11 @@ void GuitarFmModule::ProcessBlock(const float *inL, const float *inR, float *out
     const float a_vatt = 1.0f - expf(-1.0f / (kFmAmpAttMs * 0.001f * sr));
     const float a_vrel = 1.0f - expf(-1.0f / (kFmAmpRelMs * 0.001f * sr));
     const float steal_step = 1.0f / (kFmStealMs * 0.001f * sr);
-    const FmPatch &P = kPatches[d.patch];
-    const bool p_half = (P.half != 0);
-
     for (size_t i = 0; i < n; i++) {
         if ((d.ctrl & (Impl::kCtrlStep - 1)) == 0) ControlStep();
         d.ctrl++;
+        const FmPatch &P = kPatches[d.patch]; // after ControlStep: a patch change applies from this sample
+        const bool p_half = (P.half != 0);
 
         const float x = 0.5f * (inL[i] + inR[i]) * 2.0f; // mono, the sketch's input gain
         const float y_hp = d.hp_a * (d.hp_y1 + x - d.hp_x1);
@@ -1306,5 +1305,6 @@ void GuitarFmModule::SetTempo(uint32_t bpm) {
 
 float GuitarFmModule::GetBrightnessForLED(int led_id) const {
     const float value = BaseEffectModule::GetBrightnessForLED(led_id);
-    return led_id == 1 ? m_ledBlink.Led(value) : value; // the left LED blinks at the Rate (LFO range)
+    // the left LED follows the LFO lane (one swell per cycle, once per beat after a tap)
+    return led_id == 1 ? vpd::SweepLed(value, 0.5f + 0.5f * sinf(m->lfo_phase * vpd::kTwoPi)) : value;
 }

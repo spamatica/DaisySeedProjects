@@ -42,19 +42,16 @@ class JetstreamModule : public BaseEffectModule {
     void ProcessMonoBlock(const float *in, float *outL, float *outR, size_t n) override;
     void ProcessStereoBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n) override;
     void SetEnabled(bool isEnabled) override;
-    void SetTempo(uint32_t bpm) override; // tap tempo: one sweep per beat
+    void SetTempo(uint32_t bpm) override; // the left footswitch taps the tempo: one sweep per beat until Rate moves
     float GetMaxTrailSeconds() const override { return 4.0f; }
-    bool AlternateFootswitchForTempo() const override { return false; } // the left footswitch is Freeze (while held)
-    void AlternateFootswitchPressed() override;                          // Freeze on while the left button is held
-    void AlternateFootswitchReleased() override;                         // Freeze back to its previous state
-    float GetBrightnessForLED(int led_id) const override; // the left LED blinks at the Rate (or the tapped tempo)
+    float GetBrightnessForLED(int led_id) const override; // the left LED follows the modulation
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
     void ControlStep();
 
     static constexpr int kCtrlStep = 16;
-    bool m_freezeSaved = false;
+    float m_ledPos = 0.5f; // the sweep position (0..1), for the left LED
     static constexpr int kLineSize = 1024; // samples per delay line (21 ms at 48 kHz)
 
     // 1 Sweep LFO: 0 = bottom of the sweep, 1 = top. Seven shapes; a new shape crossfades in.
@@ -203,7 +200,6 @@ class JetstreamModule : public BaseEffectModule {
     // ramps
     vpd::Ramp m_manualR, m_widthR, m_regenR, m_mixR, m_tzR, m_envModeR, m_envPosR;
     uint32_t m_ctrl = 0;
-    vpd::TempoBlink m_ledBlink; // the left LED
 };
 } // namespace bkshepherd
 #endif

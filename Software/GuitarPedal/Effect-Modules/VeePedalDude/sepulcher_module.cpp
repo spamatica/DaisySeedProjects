@@ -489,6 +489,7 @@ struct Halo {
 
 struct SepulcherModule::Impl {
     static constexpr int kCtrlStep = 16;
+    static constexpr int kHaloClearPerSample = 256; // kHaloSize is a multiple of it
     vpd::Conditioner inCond, outCond;
     vpd::SoftGate gate;
     Orbits orbits;
@@ -506,7 +507,8 @@ struct SepulcherModule::Impl {
     // smoothed inputs
     OrbitInputs ctl{0.0f, 0.5f, 0.0f, 0.0f, 0.0f, false, false, false, false};
     float wetK = 0.5f, shimmerK = 0.0f;
-    bool slingHeld = false;
+    bool slingHeld = false, slingWasHeld = false;
+    int haloClearPos = -1; // the halo buffer's chunked clear after switching on; -1 = done
     vpd::Ramp phAmount, phFb, wetR, fbR, haloR, subR;
     uint32_t ctrl = 0;
 };
@@ -584,7 +586,10 @@ void SepulcherModule::Init(float sample_rate) {
     d.halo.Init(sample_rate);
     d.orbits.Init(0, sample_rate);
     d.orbits.tick = kOrbitTickHz / ctrlRate;
-    for (int i = 0; i < kBodies; i++) d.comb[i].samples_per_ms = d.samplesPerMs;
+    for (int i = 0; i < kBodies; i++) {
+        d.comb[i].samples_per_ms = d.samplesPerMs;
+        d.comb[i].rng = 0x6C8E9CFBu ^ ((uint32_t)i * 0x9E3779B9u); // each band its own grit noise
+    }
 
     d.ctl.gravity = GetParameterAsFloat(GRAVITY);
     d.ctl.rate = GetParameterAsFloat(RATE);
@@ -613,8 +618,11 @@ void SepulcherModule::ControlStep() {
     d.ctl.collision = GetParameterAsBool(COLLISION);
     d.ctl.well = GetParameterAsBool(WELL);
     d.ctl.chaos_lock = GetParameterAsBool(CHAOS_LOCK);
-    if (!d.slingHeld) d.ctl.settle = fmaxf(0.0f, d.ctl.settle - ctrlMs / kSlingshotSettleMs);
-    else d.ctl.settle = 1.0f;
+    // as in the sketch: the pull back in (settle) starts when the slingshot is let go, not while it is
+    // held, where it would fight the kick
+    if (d.slingWasHeld && !d.slingHeld) d.ctl.settle = 1.0f;
+    else d.ctl.settle = fmaxf(0.0f, d.ctl.settle - ctrlMs / kSlingshotSettleMs);
+    d.slingWasHeld = d.slingHeld;
     d.ctl.sling = d.slingHeld;
     const bool reverse = GetParameterAsBool(REVERSE);
     const int preset = vpd::Clamp(GetParameterAsBinnedValue(PRESET) - 1, 0, 2);
@@ -655,7 +663,14 @@ void SepulcherModule::ProcessBlock(const float *inL, const float *inR, float *ou
         for (int k = 0; k < kBodies; k++) y += d.comb[k].Process(band[k], wet, fb, d.glideC, d.orbits.b[k].collision, d.orbits.b[k]);
         y += wet * d.subR.Next() * d.sub.Process(band[0]);
         y += wet * kRingLevel * d.ringer.Process(s, d.orbits);
-        y += d.haloR.Next() * d.halo.Process(s, reverse);
+        float haloGain = d.haloR.Next();
+        if (d.haloClearPos >= 0) { // clearing: 256 floats ahead of the write head per sample, halo muted (~2.7 ms)
+            memset(s_haloBuf + d.haloClearPos, 0, Impl::kHaloClearPerSample * sizeof(float));
+            d.haloClearPos += Impl::kHaloClearPerSample;
+            if (d.haloClearPos >= kHaloSize) d.haloClearPos = -1;
+            haloGain = 0.0f;
+        }
+        y += haloGain * d.halo.Process(s, reverse);
         y = d.limiter.Process(d.outCond.Process(y));
         outL[i] = y;
         outR[i] = y;
@@ -706,7 +721,9 @@ void SepulcherModule::SetEnabled(bool isEnabled) {
         d.ringer.Reset();
         d.limiter.Reset();
         for (int i = 0; i < kBodies; i++) d.comb[i].Clear();
-        d.halo.Init(GetSampleRate());
+        d.halo.w = 0; // the buffer is cleared in chunks ahead of the write head (ProcessBlock)
+        d.halo.phase = d.halo.lp = 0.0f;
+        d.haloClearPos = 0;
         d.orbits.Init(vpd::Clamp(GetParameterAsBinnedValue(PRESET) - 1, 0, 2), GetSampleRate());
         d.ctrl = 0;
     }

@@ -242,10 +242,22 @@ if build "$B/t_delay_clear" $T/test_delay_clear.cpp Effect-Modules/delay_module.
 step "Cemetery Delay: block vs per-sample, repeats, busy taps, freeze, clear on re-enable, bounds"
 if build "$B/t_cemetery_delay" $T/test_cemetery_delay.cpp Effect-Modules/VeePedalDude/cemetery_delay_module.cpp $BASEMOD; then check "$B/t_cemetery_delay"; else FAILS=$((FAILS + 1)); fi
 
-step "VeePedalDude ports: Freeze while the left footswitch is held, tap tempo to Rate, the left LED blinks at the rate"
+step "CemeteryVerb: block vs per-sample (knobs moved), bounds, tail, clear on re-enable"
+if build "$B/t_cemetery_verb" $T/test_cemetery_verb.cpp Effect-Modules/VeePedalDude/cemetery_verb_module.cpp $BASEMOD; then check "$B/t_cemetery_verb"; else FAILS=$((FAILS + 1)); fi
+
+step "VeePedalDude ports: block vs per-sample with parameters moved while playing (all ports but the two Cemetery ones)"
+VPD=Effect-Modules/VeePedalDude
+if build "$B/t_vee_equivalence" $T/test_vee_equivalence.cpp $VPD/knot_phaser_module.cpp $VPD/jetstream_module.cpp $VPD/phosphor_module.cpp \
+    $VPD/dying_light_module.cpp $VPD/mobius_phaser_module.cpp $VPD/void_choir_module.cpp $VPD/guitar_fm_module.cpp $VPD/saturn_mod_module.cpp \
+    $VPD/saturn_verb_module.cpp $VPD/sepulcher_module.cpp $DSP/Synthesis/oscillator.cpp $DSP/Filters/svf.cpp $LGPL/Filters/tone.cpp $BASEMOD; then
+    check "$B/t_vee_equivalence"
+else FAILS=$((FAILS + 1)); fi
+
+step "VeePedalDude ports: Freeze while the left footswitch is held (reverbs), tap tempo to the rate (modulation), the left LED follows it"
 VPD=Effect-Modules/VeePedalDude
 if build "$B/t_vee_footswitch" $T/test_vee_footswitch.cpp $VPD/knot_phaser_module.cpp $VPD/jetstream_module.cpp $VPD/phosphor_module.cpp \
     $VPD/dying_light_module.cpp $VPD/mobius_phaser_module.cpp $VPD/void_choir_module.cpp $VPD/guitar_fm_module.cpp $VPD/saturn_mod_module.cpp \
+    $VPD/cemetery_verb_module.cpp $VPD/saturn_verb_module.cpp \
     $DSP/Synthesis/oscillator.cpp $DSP/Filters/svf.cpp $LGPL/Filters/tone.cpp $BASEMOD; then check "$B/t_vee_footswitch"; else FAILS=$((FAILS + 1)); fi
 
 step "Chain Switches (Util/chain_switches.h): which slots the footswitches get, the Switches parameter, the slot interface of EffectChain"
