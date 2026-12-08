@@ -1648,6 +1648,8 @@ sidechain ducking, plus the console slap delay. Mono. Single-instance only.
   fret it together with the notes sounding (one note per string, within five frets, open strings
   free); otherwise it is taken for a partial of the pick attack. When the set is unplayable, the
   weakest sounding note gives way if the new one is stronger.
+- **Pitch following**: once notes sound, a short extra analysis follows their pitch, so a vibrato or a bend comes
+  through (about 35 ms behind, at full depth) instead of being averaged away.
 - **Footswitch 2**: tap tempo (one cycle of the LFO lane per beat); the second LED follows the LFO lane.
 
 ### Drum

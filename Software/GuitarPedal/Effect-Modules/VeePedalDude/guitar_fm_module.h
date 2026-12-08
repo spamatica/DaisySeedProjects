@@ -58,6 +58,8 @@ class GuitarFmModule : public BaseEffectModule {
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);
     void ControlStep();
     void AnalysisStep();
+    void WindowIntoFft(int valid);
+    void FollowPitch();
 
     struct Impl;
     std::unique_ptr<Impl> m;

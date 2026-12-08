@@ -19,7 +19,8 @@ By default the input is a synthetic electric guitar (`guitar_synth.h`). Each not
 partials, shaped by the pluck position and the pickup position. Higher partials decay faster than low ones, and the
 pick adds a noise burst. Hum and noise are added on top. Chords are played on a standard-tuned fretboard, one note
 per string, so the ground truth is exact. The suite has single notes, open chords, barre chords, power chords and
-octaves, dyads, high triads, fast chord changes and let-ring arpeggios.
+octaves, dyads, high triads, fast chord changes, let-ring arpeggios, and held notes with vibrato (finger vibrato up to
++40 cents, tremolo arm ±25 cents; the true pitch moves with it, so `cents` shows how well a tracker follows).
 
 The synthetic guitar does not sound like a real one. Use it to compare trackers and to catch regressions, and check
 any conclusion on real recordings.
@@ -99,3 +100,28 @@ Giving `poly` more time does not make it more accurate: longer minimum windows (
 more confirmations (5, 8) all left precision the same or worse. What limits it is what it decides, not how long it
 looks. Its false notes are sub-octaves on the synthetic guitar and mostly mutes and finger noise on the recording.
 The notes it misses are octave doublings, the same as GuitarFM.
+
+## Update: vibrato and CPU (2026-12-08)
+
+**CPU.** GuitarFM's note search looked up every partial of every candidate with a scan over all peaks, each round
+(cost: peaks cubed). On the pedal that made blocks of 150% during strums. Partials are now looked up once per
+analysis, with a binary search: the same notes, and peaks of about 60% on the pedal. `--block-times N` reports the
+slowest blocks (on this PC); GuitarFM's Show Debug text shows the same on the pedal.
+
+**Vibrato.** Both trackers lagged a vibrato by about 95 ms, half a cycle, and reproduced only about 70% of its depth:
+a window of up to 170 ms averages it. GuitarFM now runs a short analysis after each one while notes sound (6 periods
+of the lowest note, from 85 ms after the pick) that only updates the pitch of the sounding notes. Measured with
+`vibrato_follow.py` on the `vibrato` scenario (Sensitivity +18 dB, as the soft single notes stay under the gate at
++12):
+
+| | delay | depth |
+|---|---|---|
+| GuitarFM before | 94-96 ms | 66-92% |
+| `poly` | 90 ms | 66-91% |
+| GuitarFM now | 34-42 ms | 93-105% |
+
+The note detection is unchanged (recording F1 0.74, P 0.97). A short window does not resolve mains hum from the low
+notes, and the analyses come about every half hum period, so the estimates swing on alternate analyses (±10 cents on
+the recording): the pitch is the mean of the last two. Pitch now also moves while a note is muted (up to about 60
+cents in the last few ms before it is released).
+

@@ -116,7 +116,7 @@ inline Score ScoreRun(const std::vector<Note> &notes, const std::vector<Frame> &
         for (int i = 0; i < (int)notes.size(); i++)
             if (notes[i].on <= t && t < notes[i].off) {
                 act.push_back(i);
-                truth.push_back(notes[i].midi);
+                truth.push_back(notes[i].MidiAt(t));
             }
         std::set<int> curOut;
         for (float h : frames[f].hz)

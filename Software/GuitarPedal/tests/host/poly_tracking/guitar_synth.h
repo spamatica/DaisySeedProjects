@@ -32,6 +32,17 @@ struct Note {
     double midi;    // includes the intonation detune (cents / 100)
     int string;
     double amp;     // pick strength, 0..1
+    // vibrato (0 = none): from vibDelay s after the onset, the pitch moves by up to vibCents at vibHz; up only (a
+    // finger vibrato pushes the string sideways, which only raises the pitch) or up and down (a tremolo arm)
+    double vibCents = 0.0, vibHz = 5.5, vibDelay = 0.3;
+    bool vibUpDown = false;
+    // pitch offset in semitones at time t (seconds, absolute)
+    double VibAt(double t) const {
+        if (vibCents == 0.0 || t < on + vibDelay) return 0.0;
+        const double x = 2.0 * M_PI * vibHz * (t - on - vibDelay);
+        return 0.01 * vibCents * (vibUpDown ? std::sin(x) : 0.5 - 0.5 * std::cos(x));
+    }
+    double MidiAt(double t) const { return midi + VibAt(t); }
 };
 
 struct Scenario {
@@ -72,6 +83,17 @@ class Builder {
     Builder &Pick(int string, int fret, double dt) {
         Pluck(string, fret, t_, Velocity());
         t_ += dt;
+        return *this;
+    }
+    // A single note with vibrato (see Note), muted after `hold`.
+    Builder &Vibrato(int string, int fret, double hold, double cents, double hz, bool upDown, double gap = 0.15) {
+        MuteAll(t_);
+        Pluck(string, fret, t_, Velocity());
+        Note &n = sc_.notes.back();
+        n.vibCents = cents, n.vibHz = hz, n.vibUpDown = upDown;
+        t_ += hold;
+        MuteAll(t_);
+        t_ += gap;
         return *this;
     }
     // A single note that is muted after `hold`.
@@ -154,6 +176,16 @@ inline void RenderNote(const Note &n, std::vector<float> &out, const RenderOptio
         const double cw = std::cos(w), sw = std::sin(w);
         const double ph = 2.0 * M_PI * uni(rng);
         double c = std::cos(ph), s = std::sin(ph), g = a;
+        if (n.vibCents != 0.0) { // the pitch moves: integrate the phase sample by sample
+            double p = ph;
+            for (size_t i = 0; i < len; i++) {
+                buf[i] += g * std::sin(p);
+                p += w * std::pow(2.0, n.VibAt(n.on + (double)i / sr) / 12.0);
+                g *= decay;
+                if (g < 1e-7) break;
+            }
+            continue;
+        }
         for (size_t i = 0; i < len; i++) {
             buf[i] += g * s;
             const double t = c * cw - s * sw;
@@ -282,6 +314,13 @@ inline std::vector<Scenario> Suite() {
         b.Mute(0.1);
         for (auto &p : em) b.Pick(p[0], p[1], 0.2);
         v.push_back(b.Done(0.8));
+    }
+    {
+        Builder b("vibrato", "held notes with vibrato: finger (up to +40 cents) and tremolo arm (+-25 cents), 4-6 Hz", 9);
+        const int notes[][2] = {{0, 5}, {1, 7}, {2, 7}, {3, 7}, {4, 8}, {5, 12}};
+        for (int i = 0; i < 6; i++) b.Vibrato(notes[i][0], notes[i][1], 1.6, 40.0, 5.5, false);
+        for (int i = 0; i < 6; i++) b.Vibrato(notes[i][0], notes[i][1], 1.6, 25.0, i % 2 ? 4.0 : 6.0, true);
+        v.push_back(b.Done(0.4));
     }
     return v;
 }

@@ -182,7 +182,7 @@ RunResult Run(const TrackerEntry &te, const std::vector<float> &audio, const std
         for (const Frame &fr : frames) {
             f << fr.t << ";";
             for (const Note &n : notes)
-                if (n.on <= fr.t && fr.t < n.off) f << " " << n.midi;
+                if (n.on <= fr.t && fr.t < n.off) f << " " << n.MidiAt(fr.t);
             f << ";";
             for (float h : fr.hz) f << " " << HzMidi(h);
             f << "\n";

@@ -65,7 +65,8 @@ been available, for instance midi is untested (though not touched) in this relea
   picking strength always read as soft. Note Filter (default on) drops notes no hand could play with
   the ones sounding. Two new parameters: Guitar FM's saved settings reset on the next boot. The
   note search no longer scans every spectral peak for every partial: the CPU peaks of a full strum
-  dropped from over 100% to about 60%.
+  dropped from over 100% to about 60%. The synth now follows vibrato and bends of the notes it plays (about 35 ms
+  behind, at full depth; before, about 95 ms behind and flattened).
 
 ## Effect-chains
 - Configuration of pedal-chains can now be done in `pedal_setup` which should make using it easier 
