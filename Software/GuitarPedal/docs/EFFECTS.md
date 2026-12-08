@@ -1639,6 +1639,15 @@ sidechain ducking, plus the console slap delay. Mono. Single-instance only.
   LFO lane and the arp together; the menu shows the LFO lane's rate (the one tap tempo sets).
 - **Vibrato**, **Delay**, **Clean**, **LFO Depth**, **Arp**, **Harmony** (menu only), **Patch**
   (E.Piano, SlapBass, Brass, Bell, Organ, 2-Op; menu only).
+- **Sensitivity** (0 to +36 dB, default +12 dB; menu only): gain in front of the note detection (the
+  gate, the pitch tracker and the picking strength), not in front of the guitar lane. The sketch's
+  detection levels assume a hotter input than this pedal's; at 0 dB it hardly reacts to normal
+  playing. Raise it if soft notes are missed or every note sounds soft, lower it if hum or string
+  noise starts notes.
+- **Note Filter** (Off or On, default On; menu only): a new note is only played if one hand could
+  fret it together with the notes sounding (one note per string, within five frets, open strings
+  free); otherwise it is taken for a partial of the pick attack. When the set is unplayable, the
+  weakest sounding note gives way if the new one is stronger.
 - **Footswitch 2**: tap tempo (one cycle of the LFO lane per beat); the second LED follows the LFO lane.
 
 ### Drum

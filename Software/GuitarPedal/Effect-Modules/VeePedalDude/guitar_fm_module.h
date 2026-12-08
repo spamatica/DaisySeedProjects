@@ -35,6 +35,8 @@ class GuitarFmModule : public BaseEffectModule {
         LFO_DEPTH,   // SW5: LFO -> FM depth
         ARP,         // SW6 tap: arp over the held notes
         HARMONY,     // SW6 hold: harmony (a fifth up)
+        SENSITIVITY, // menu: gain into the note detection (gate, tracker, picking strength), not into the guitar lane
+        NOTE_FILTER, // menu: only notes a hand could play together (one per string, within a few frets)
         PARAM_COUNT
     };
 
@@ -50,6 +52,7 @@ class GuitarFmModule : public BaseEffectModule {
     float GetMaxTrailSeconds() const override { return 0.5f; }
     void SetTempo(uint32_t bpm) override; // no Freeze parameter: the left footswitch taps the tempo (Rate)
     float GetBrightnessForLED(int led_id) const override; // the left LED follows the modulation
+    void GetDebugText(char *buffer, size_t size) const override; // Show Debug: where the CPU peaks come from
 
   private:
     void ProcessBlock(const float *inL, const float *inR, float *outL, float *outR, size_t n);

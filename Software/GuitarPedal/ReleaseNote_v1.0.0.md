@@ -60,6 +60,12 @@ been available, for instance midi is untested (though not touched) in this relea
   on Sepulcher, which has no tempo-like parameter. The second LED
   shows the movement: on the modulation effects its brightness follows the sweep (as on Phaser), on
   Cemetery Dly it blinks at the delay Time.
+- **Guitar FM: Sensitivity and Note Filter.** The note detection now has a Sensitivity gain (default
+  +12 dB): at the pedal's normal input level the original thresholds hardly let a note through and
+  picking strength always read as soft. Note Filter (default on) drops notes no hand could play with
+  the ones sounding. Two new parameters: Guitar FM's saved settings reset on the next boot. The
+  note search no longer scans every spectral peak for every partial: the CPU peaks of a full strum
+  dropped from over 100% to about 60%.
 
 ## Effect-chains
 - Configuration of pedal-chains can now be done in `pedal_setup` which should make using it easier 

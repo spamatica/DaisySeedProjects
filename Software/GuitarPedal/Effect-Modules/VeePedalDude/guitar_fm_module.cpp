@@ -10,7 +10,9 @@
 #include "guitar_fm_module.h"
 #include "vpd_common.h"
 #include "daisysp.h"
+#include "../../Util/fretboard.h"
 #include <array>
+#include <cstdio>
 
 using namespace bkshepherd;
 
@@ -39,6 +41,12 @@ constexpr float kGateAttMs = 1.0f, kGateRelMs = 120.0f, kGateOpenThr = 0.020f, k
 constexpr float kGateMinOnMs = 40.0f, kGateGainAttMs = 5.0f, kGateGainRelMs = 60.0f;
 constexpr float kEnvAttMs = 1.5f, kEnvRelMs = 320.0f, kEnvRefRelMs = 1500.0f, kEnvRefMin = 0.02f, kEnvFloor = 0.002f;
 constexpr float kDelayFadeMs = 10.0f;
+// Not in the sketch: the detection's thresholds above are absolute levels, set for a hotter input than this pedal's
+// (normal playing peaks at about -37 dBFS here, where the gate hardly opened and picking strength read as 0). The
+// Sensitivity parameter is a gain in front of the detection only; kSensMaxDb is its range.
+constexpr float kSensMaxDb = 36.0f;
+constexpr float SENS_DEFAULT = 12.0f / kSensMaxDb; // +12 dB: best tracking at the normal level (tests/host/run_poly_tracking.sh); more lets hum in
+constexpr int kNoteSpan = 4; // Note Filter: the frets one hand covers
 
 constexpr int kFmOps = 4, kFmTableBits = 11, kFmTable = 1 << kFmTableBits;
 constexpr int kVoices = 6, kPolyDec = 4;
@@ -467,15 +475,21 @@ struct FmVoice {
     }
 };
 
-// nearest peak to f, or -1. Peaks are in ascending order.
+// nearest peak to f, or -1. Peaks are in ascending order: a binary search finds the first one in reach (the sketch
+// scanned from the first peak, which made the note search cost the peak count cubed: the pedal's CPU peaks).
 int PolyFind(const float *pf, int np, float f) {
     float tol = f * kPolyHarmTol;
     const float bin = kPolySr / (float)kPolyN;
     if (tol < bin) tol = bin;
+    int lo = 0, hi = np;
+    while (lo < hi) {
+        const int mid = (lo + hi) >> 1;
+        if (pf[mid] < f - tol) lo = mid + 1;
+        else hi = mid;
+    }
     int best = -1;
     float bd = tol;
-    for (int i = 0; i < np; i++) {
-        if (pf[i] < f - tol) continue;
+    for (int i = lo; i < np; i++) {
         if (pf[i] > f + tol) break;
         const float d = fabsf(pf[i] - f);
         if (d <= bd) {
@@ -492,6 +506,36 @@ void PolyClear() {
         s_polyFreq[v] = 110.0f;
         s_polyWeight[v] = 1.0f;
     }
+}
+
+// Note Filter: can one hand play the note f together with the notes sounding? If not, the weakest sounding note gives
+// way when it is weaker than this one (w: salience relative to the strongest note) and that makes the set playable.
+bool Playable(float f, float w) {
+    float m[kVoices + 1];
+    int idx[kVoices], n = 0;
+    for (int v = 0; v < kVoices; v++)
+        if (s_polyOn[v]) {
+            m[n] = HzToMidi(s_polyFreq[v]);
+            idx[n++] = v;
+        }
+    m[n] = HzToMidi(f);
+    if (FretboardPlayable(m, n + 1, kNoteSpan)) return true;
+    int wk = -1;
+    float ww = 1e9f;
+    for (int i = 0; i < n; i++)
+        if (s_polyWeight[idx[i]] < ww) {
+            ww = s_polyWeight[idx[i]];
+            wk = i;
+        }
+    if (wk < 0 || ww >= w) return false;
+    float m2[kVoices + 1];
+    int k = 0;
+    for (int i = 0; i < n; i++)
+        if (i != wk) m2[k++] = m[i];
+    m2[k++] = m[n];
+    if (!FretboardPlayable(m2, k, kNoteSpan)) return false;
+    s_polyOn[idx[wk]] = false;
+    return true;
 }
 
 static const char *s_patchNames[kNumPatches] = {"E.Piano", "SlapBass", "Brass", "Bell", "Organ", "2-Op"};
@@ -536,8 +580,20 @@ struct GuitarFmModule::Impl {
     float os_z[7] = {0};
     // param snapshot
     bool vibratoOn = false, delayOn = false, clean = false, lfoOn = false, arpOn = false, harmonyOn = false;
+    bool noteFilter = true;
+    float sens = 1.0f; // detection gain (linear)
     int patch = 0;
     uint32_t ctrl = 0;
+    // Show Debug timing (daisy::System::GetTick): the slowest block of the last two seconds, % of the block's duration.
+    // trk: the tracker analysis's share of it, all: the whole block,
+    // stg: the Classic analysis stage of the slowest single stage (0 window, 1-11 FFT, 12 peaks, 13 notes), v: voices
+    // sounding in the slowest block
+    uint32_t tTrk = 0, tStage = 0;
+    int stage = 0;
+    float trkMax = 0, allMax = 0, stgMax = 0;
+    int stgAt = 0, vAt = 0, tWin = 0;
+    float trkShown = 0, allShown = 0;
+    int stgShown = 0, vShown = 0;
 
     void ResetAll() {
         hp_x1 = hp_y1 = lp_y1 = 0;
@@ -694,6 +750,24 @@ static const auto s_metaData = [] {
         defaultValue : {.uint_value = 0},
         knobMapping : -1,
         midiCCMapping : 42};
+    params[GuitarFmModule::SENSITIVITY] = {
+        name : "Sensitivity",
+        valueType : ParameterValueType::Float,
+        valueBinCount : 0,
+        defaultValue : {.float_value = SENS_DEFAULT},
+        knobMapping : -1,
+        midiCCMapping : 43,
+        unit : " dB",
+        decimals : 0,
+        showSign : true,
+        displayFn : [](float v) { return v * kSensMaxDb; }};
+    params[GuitarFmModule::NOTE_FILTER] = {
+        name : "Note Filter",
+        valueType : ParameterValueType::Bool,
+        valueBinCount : 0,
+        defaultValue : {.uint_value = 1},
+        knobMapping : -1,
+        midiCCMapping : 44};
 
     return params;
 }();
@@ -856,6 +930,18 @@ void GuitarFmModule::AnalysisStep() {
     const int np = d.an_np;
     float nf[kVoices] = {0}, ns[kVoices] = {0};
     int nn = 0;
+    // the peak of each candidate's partials, looked up once: between the rounds only the strengths change
+    int8_t hix[kPolyPeaks][kPolyHarms];
+    int8_t hn[kPolyPeaks];
+    for (int cnd = 0; cnd < np; cnd++) {
+        int h = 1;
+        for (; h <= kPolyHarms; h++) {
+            const float fh = pf[cnd] * (float)h;
+            if (fh > kPolyTopHz) break;
+            hix[cnd][h - 1] = (int8_t)PolyFind(pf, np, fh);
+        }
+        hn[cnd] = (int8_t)(h - 1);
+    }
     while (nn < kVoices) {
         int best = -1;
         float bs = 0.0f;
@@ -863,10 +949,8 @@ void GuitarFmModule::AnalysisStep() {
             if (ps[cnd] <= 0.0f || pf[cnd] < kPolyFmin) continue;
             if (pf[cnd] > kPolyFmax) break;
             float sum = 0.0f;
-            for (int h = 1; h <= kPolyHarms; h++) {
-                const float fh = pf[cnd] * (float)h;
-                if (fh > kPolyTopHz) break;
-                const int ix = PolyFind(pf, np, fh);
+            for (int h = 0; h < hn[cnd]; h++) {
+                const int ix = hix[cnd][h];
                 if (ix >= 0) sum += ps[ix];
             }
             if (sum > bs) {
@@ -973,7 +1057,11 @@ void GuitarFmModule::AnalysisStep() {
         }
         d.poly_pend_f[slot] = nf[n];
         d.poly_pend_seen[slot] = true;
-        if (++d.poly_pend_n[slot] >= kPolyConfirm) {
+        if (++d.poly_pend_n[slot] >= kPolyConfirm && d.noteFilter && !Playable(nf[n], ns[n] / ns[0])) {
+            d.poly_pend_n[slot] = 0; // no hand plays this with the notes sounding: a partial of the attack, most likely
+            continue;
+        }
+        if (d.poly_pend_n[slot] >= kPolyConfirm) {
             // the free voice that has faded furthest, so a new note rarely cuts off one still ringing
             int pick = -1;
             float quiet = 1e9f;
@@ -1015,6 +1103,8 @@ void GuitarFmModule::ControlStep() {
     d.clean = GetParameterAsBool(CLEAN);
     d.lfoOn = GetParameterAsBool(LFO_DEPTH);
     d.harmonyOn = GetParameterAsBool(HARMONY);
+    d.sens = powf(10.0f, GetParameterAsFloat(SENSITIVITY) * kSensMaxDb / 20.0f);
+    d.noteFilter = GetParameterAsBool(NOTE_FILTER);
     d.arpOn = GetParameterAsBool(ARP) && !d.harmonyOn; // as in the sketch: the arp is off while harmony is on
     d.patch = GetParameterAsBinnedValue(PATCH) - 1;
     if (d.patch < 0) d.patch = 0;
@@ -1022,7 +1112,12 @@ void GuitarFmModule::ControlStep() {
     d.delay.active = d.delayOn;
     d.lane.lead = !d.clean;
 
+    const int stage = d.an_stage;
+    const uint32_t t0 = daisy::System::GetTick();
     AnalysisStep();
+    const uint32_t dt = daisy::System::GetTick() - t0;
+    d.tTrk += dt;
+    if (dt > d.tStage) d.tStage = dt, d.stage = stage;
 
     // snapshot the tracker's voices for this step, lowest pitch first
     float tf[kVoices], tw[kVoices];
@@ -1158,6 +1253,8 @@ void GuitarFmModule::ProcessBlock(const float *inL, const float *inR, float *out
     const float a_vatt = 1.0f - expf(-1.0f / (kFmAmpAttMs * 0.001f * sr));
     const float a_vrel = 1.0f - expf(-1.0f / (kFmAmpRelMs * 0.001f * sr));
     const float steal_step = 1.0f / (kFmStealMs * 0.001f * sr);
+    const uint32_t tBlock = daisy::System::GetTick();
+    d.tTrk = d.tStage = 0;
     for (size_t i = 0; i < n; i++) {
         if ((d.ctrl & (Impl::kCtrlStep - 1)) == 0) ControlStep();
         d.ctrl++;
@@ -1171,13 +1268,14 @@ void GuitarFmModule::ProcessBlock(const float *inL, const float *inR, float *out
         const float y_lp = d.lp_b * y_hp + d.lp_a * d.lp_y1;
         d.lp_y1 = y_lp;
 
-        const bool gate = d.gateDet.Process(y_lp);
+        const float y_det = y_lp * d.sens; // what the detection sees (Sensitivity)
+        const bool gate = d.gateDet.Process(y_det);
         const bool onset = gate && !d.last_gate;
         d.last_gate = gate;
 
         // feed the tracker: hum high pass, band limit, every 4th sample
-        const float h1 = d.poly_a_hp * (d.p_hy1 + y_lp - d.p_hx1);
-        d.p_hx1 = y_lp;
+        const float h1 = d.poly_a_hp * (d.p_hy1 + y_det - d.p_hx1);
+        d.p_hx1 = y_det;
         d.p_hy1 = h1;
         const float h2 = d.poly_a_hp * (d.p_hy2 + h1 - d.p_hx2);
         d.p_hx2 = h1;
@@ -1194,8 +1292,8 @@ void GuitarFmModule::ProcessBlock(const float *inL, const float *inR, float *out
         }
         s_polyGate = gate;
 
-        d.synthEnv.Process(y_lp);
-        if (d.touch.Process(y_lp) && gate) {
+        d.synthEnv.Process(y_det);
+        if (d.touch.Process(y_det) && gate) {
             d.repick = true;
             s_polyOnset = s_polyCount; // the tracker reads only what was played since this pick
         }
@@ -1251,6 +1349,28 @@ void GuitarFmModule::ProcessBlock(const float *inL, const float *inR, float *out
         outL[i] = final_mix;
         outR[i] = final_mix;
     }
+    // timing for Show Debug
+    const float pct = 100.0f * sr / ((float)daisy::System::GetTickFreq() * (float)(n > 0 ? n : 1));
+    const float all = (float)(daisy::System::GetTick() - tBlock) * pct, trk = (float)d.tTrk * pct, stg = (float)d.tStage * pct;
+    if (all > d.allMax) {
+        d.allMax = all;
+        int nv = 0;
+        for (int v = 0; v < kVoices; v++) nv += d.voice[v].amp > 0.0f;
+        d.vAt = nv;
+    }
+    if (trk > d.trkMax) d.trkMax = trk;
+    if (stg > d.stgMax) d.stgMax = stg, d.stgAt = d.stage;
+    d.tWin += (int)n;
+    if (d.tWin >= 2 * (int)sr) {
+        d.tWin = 0;
+        d.trkShown = d.trkMax, d.allShown = d.allMax, d.stgShown = d.stgAt, d.vShown = d.vAt;
+        d.trkMax = d.allMax = d.stgMax = 0.0f;
+    }
+}
+
+void GuitarFmModule::GetDebugText(char *buffer, size_t size) const {
+    const Impl &d = *m;
+    snprintf(buffer, size, "trk%d all%d\nstg%d v%d", (int)(d.trkShown + 0.5f), (int)(d.allShown + 0.5f), d.stgShown, d.vShown);
 }
 
 void GuitarFmModule::ProcessMono(float in) {

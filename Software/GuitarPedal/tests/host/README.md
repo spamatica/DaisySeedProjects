@@ -110,3 +110,8 @@ responses; see `Effect-Modules/Earth/README.md` for what it found.
 ## NAM against the reference implementation
 
 `nam_reference/run_nam_reference.sh` compares the NAM effect with NeuralAmpModelerCore (needs a recent checkout, see `NAM_CORE` in the script; not part of `run_tests.sh`). For every file in `Effect-Modules/Nam/models/` it builds a reference `.nam` (the A2 Lite network in `nam_reference/a2_lite_template.json` with that model's weights), renders a guitar-like signal (plucked notes, noise, a loud burst; 4 s) through the reference, through `A2Player` alone and through `NamA2Module` (Gain and Level at unity, EQ and cab IR off, the model's output gain divided out) and reports the signal/error ratio after the first 0.1 s. Last run: all five models 106 .. 133 dB (maximum difference below 2e-5) for both paths.
+
+## Polyphonic pitch-tracking bench
+
+`tests/host/run_poly_tracking.sh` scores chord trackers (GuitarFM's, `Util/poly_pitch_tracker.h`) on synthetic guitar chords with an exact ground truth, or on a
+WAV recording with a note list: steady-state precision/recall, latency per note, octave errors and flicker. See [poly_tracking/README.md](poly_tracking/README.md).
